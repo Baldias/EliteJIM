@@ -1,4 +1,4 @@
-import { machineHistory, isMachineExercise } from '../utils/gymLocation';
+import { machineHistory, isMachineExercise, applyGymLocationToHistory, restoreGymLocationsInHistory } from '../utils/gymLocation';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { calculateSessionScore, recalculateTotalXpFromHistory, calculateWeeklyStreak } from '../utils/gamification';
@@ -143,6 +143,19 @@ export const useStore = create(
         return { gymLocationPreferences: { ...state.gymLocationPreferences, ...changes }, activeWorkout };
       }),
       renameGymLocation: (id, name) => set(state => ({ gymLocationAliases: { ...state.gymLocationAliases, [id]: name.trim().slice(0, 80) } })),
+      assignGymLocationByDateRange: (fromDate, toDate, location, options = {}) => {
+        let result = { updatedCount: 0, previous: [] };
+        set(state => {
+          const applied = applyGymLocationToHistory(state.history, fromDate, toDate, location, options);
+          if (applied.updatedCount === 0) return state;
+          result = { updatedCount: applied.updatedCount, previous: applied.previous };
+          return { history: applied.history };
+        });
+        return result;
+      },
+      restoreGymLocations: (previous = []) => set(state => (
+        previous?.length ? { history: restoreGymLocationsInHistory(state.history, previous) } : state
+      )),
       attachWorkoutLocation: (workoutId, location) => set(state => {
         const workout = state.activeWorkout;
         if (!workout || workout.id !== workoutId || !state.gymLocationPreferences.capture) return state;

@@ -3,6 +3,7 @@ import { MapPin, ArrowRight, Building2, Check, LocateFixed } from 'lucide-react'
 import { useStore } from '../store/useStore';
 import { detectGymCity, gymLabel, GYM_LOCATION_INTRO_VERSION } from '../utils/gymLocation';
 import { Sheet } from '../pages/monitoring/Sheet';
+import GymLocationBackfill from './GymLocationBackfill';
 import './GymLocation.css';
 import { tr } from '../i18n';
 
@@ -13,10 +14,32 @@ function LocationConsent() {
 export function GymLocationSettings() {
   const preferences = useStore(s => s.gymLocationPreferences);
   const update = useStore(s => s.setGymLocationPreferences);
-  return <section className="ej-card gym-settings"><h3><MapPin size={18} /> {tr('Palestre e località')}</h3><p>{tr('Le preferenze si applicano ai prossimi allenamenti. Il filtro nei Progressi è sempre disponibile per i macchinari.')}</p><LocationConsent />
-    <label><input type="checkbox" checked={Boolean(preferences.capture)} onChange={e => update({ introVersion: GYM_LOCATION_INTRO_VERSION, capture: e.target.checked, ...(!e.target.checked ? { adaptLoads: false } : {}) })} />{tr('Rileva il comune degli allenamenti')}</label>
-    <label><input type="checkbox" disabled={!preferences.capture} checked={Boolean(preferences.adaptLoads)} onChange={e => update({ adaptLoads: e.target.checked })} />{tr('Adatta carichi e PR dei macchinari alla località')}</label>
-  </section>;
+  const [taps, setTaps] = useState(0);
+  const [backfillOpen, setBackfillOpen] = useState(false);
+  return <>
+    <section className="ej-card gym-settings">
+      <h3>
+        <button
+          type="button"
+          className="gym-settings-secret"
+          onClick={() => {
+            if (taps >= 4) {
+              setBackfillOpen(true);
+              setTaps(0);
+            } else {
+              setTaps(n => n + 1);
+            }
+          }}
+        >
+          <MapPin size={18} /> {tr('Palestre e località')}
+        </button>
+      </h3>
+      <p>{tr('Le preferenze si applicano ai prossimi allenamenti. Il filtro nei Progressi è sempre disponibile per i macchinari.')}</p><LocationConsent />
+      <label><input type="checkbox" checked={Boolean(preferences.capture)} onChange={e => update({ introVersion: GYM_LOCATION_INTRO_VERSION, capture: e.target.checked, ...(!e.target.checked ? { adaptLoads: false } : {}) })} />{tr('Rileva il comune degli allenamenti')}</label>
+      <label><input type="checkbox" disabled={!preferences.capture} checked={Boolean(preferences.adaptLoads)} onChange={e => update({ adaptLoads: e.target.checked })} />{tr('Adatta carichi e PR dei macchinari alla località')}</label>
+    </section>
+    {backfillOpen && <GymLocationBackfill onClose={() => setBackfillOpen(false)} />}
+  </>;
 }
 
 export default function WorkoutGymLocation({ workout }) {

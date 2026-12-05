@@ -13,7 +13,7 @@ import { markNoteChanges } from '../../utils/exerciseNotes';
 import { getSessionNote } from '../../utils/sessionNote';
 import { getExerciseStats, sortExercisesByStreakAndRecency } from '../../utils/exerciseStreaks';
 import { estimate1RM, getBodyweightLoad, resolveBodyweight, MAX_RELIABLE_REPS, REFERENCE_BODYWEIGHT_KG } from '../../utils/oneRepMax';
-import { EXERCISE_RANGES, rangeStart, smoothedChange } from '../../utils/progressRange';
+import { DEFAULT_EXERCISE_RANGE, EXERCISE_RANGES, rangeStart, smoothedChange } from '../../utils/progressRange';
 import WorkoutDetailSheet from '../../components/WorkoutDetailSheet';
 import './ProgressOverload.css';
 import { locale, tr } from '../../i18n';
@@ -107,7 +107,7 @@ function ProgressOverload() {
     const bodyweight = useStore(resolveBodyweight);
     const aliases = useStore(state => state.gymLocationAliases);
     const [locationChoice, setLocationChoice] = useState(null);
-    const [range, setRange] = useState('max');
+    const [rangeChoice, setRangeChoice] = useState(null);
     const [now] = useState(() => Date.now());
     const [selectedTime, setSelectedTime] = useState(null);
     const [openWorkoutId, setOpenWorkoutId] = useState(null);
@@ -160,6 +160,7 @@ function ProgressOverload() {
     const currentExercise = availableExercises.includes(selectedExercise) ? selectedExercise : '';
     const machine = isMachineExercise(currentExercise, allExercisesDB);
     const locationFilter = machine && locationChoice?.exercise === currentExercise ? locationChoice.value : 'all';
+    const range = rangeChoice?.exercise === currentExercise ? rangeChoice.value : DEFAULT_EXERCISE_RANGE;
 
     // Bodyweight moved by pull-ups, dips, push-ups: their 1RM is the added weight
     const bodyweightLoad = useMemo(
@@ -388,7 +389,7 @@ function ProgressOverload() {
                                             key={r.id}
                                             aria-pressed={range === r.id}
                                             className={range === r.id ? 'is-active' : ''}
-                                            onClick={() => setRange(r.id)}
+                                            onClick={() => setRangeChoice({ exercise: currentExercise, value: r.id })}
                                         >
                                             {tr(r.label)}
                                         </button>

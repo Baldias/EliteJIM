@@ -7,7 +7,7 @@ import {
   defaultMealForHour,
   frequentFoods,
 } from '../src/utils/nutrition';
-import { rangeStart, smoothedChange } from '../src/utils/progressRange';
+import { DEFAULT_EXERCISE_RANGE, EXERCISE_RANGES, rangeStart, smoothedChange } from '../src/utils/progressRange';
 import {
   SPLITS_BY_DAYS,
   SPLIT_MUSCLES,
@@ -57,6 +57,11 @@ describe('3. progress range and smoothed 1RM change', () => {
     expect(small.k).toBe(1);
     expect(small.pct).toBeCloseTo(10, 5);
     expect(smoothedChange([80])).toBeNull();
+  });
+
+  it('defaults exercise progress range to 3 months (3m)', () => {
+    expect(DEFAULT_EXERCISE_RANGE).toBe('3m');
+    expect(EXERCISE_RANGES.some(r => r.id === DEFAULT_EXERCISE_RANGE)).toBe(true);
   });
 
   it('computes window starts for 1m, 3m, 6m, 1y, and max', () => {

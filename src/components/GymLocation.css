@@ -16,3 +16,159 @@
 .pg-gym-filter { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .pg-gym-filter select { flex:1; min-width:0; padding:10px; border-radius:10px; border:1px solid var(--c-border); color:var(--c-text); background:var(--c-surface); font:inherit; font-size:.8rem; }
 .pg-gym-filter button { padding:8px; background:var(--c-surface); color:var(--c-text-muted); border:1px solid var(--c-border); border-radius:10px; }
+
+.gym-settings-secret {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:0;
+  margin:0;
+  background:transparent;
+  border:0;
+  color:inherit;
+  font:inherit;
+  cursor:default;
+  touch-action:manipulation;
+  user-select:none;
+}
+
+.gym-backfill { display:flex; flex-direction:column; gap:14px; }
+.gym-backfill-summary {
+  padding:12px 14px;
+  border-radius:14px;
+  background:var(--c-surface-2);
+  border:1px solid var(--c-border);
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.gym-backfill-count { margin:0; font-size:.85rem; font-weight:700; color:var(--c-text); }
+.gym-backfill-span {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  font-size:.75rem;
+  color:var(--c-text-muted);
+}
+.gym-backfill-link {
+  background:none;
+  border:0;
+  padding:0;
+  color:var(--c-primary);
+  font:inherit;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.gym-backfill-toast {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 12px;
+  border-radius:12px;
+  background:rgba(var(--c-primary-rgb), .12);
+  border:1px solid rgba(var(--c-primary-rgb), .28);
+  font-size:.78rem;
+  color:var(--c-text);
+}
+.gym-backfill-toast button {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  flex-shrink:0;
+  background:var(--c-surface);
+  border:1px solid var(--c-border);
+  border-radius:8px;
+  padding:5px 9px;
+  color:var(--c-primary);
+  font:inherit;
+  font-size:.75rem;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.gym-backfill-form { display:flex; flex-direction:column; gap:12px; }
+.gym-backfill-dates { display:flex; gap:10px; }
+.gym-backfill-dates label {
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  font-size:.75rem;
+  color:var(--c-text-muted);
+}
+.gym-backfill-dates input {
+  width:100%;
+  min-width:0;
+  padding:10px;
+  border-radius:10px;
+  border:1px solid var(--c-border);
+  background:var(--c-surface-2);
+  color:var(--c-text);
+  font:inherit;
+  font-size:.82rem;
+  color-scheme:dark;
+}
+
+.gym-backfill-field { display:flex; flex-direction:column; gap:8px; }
+.gym-backfill-field label { font-size:.75rem; color:var(--c-text-muted); }
+.gym-backfill-field select {
+  width:100%;
+  min-width:0;
+  padding:10px;
+  border-radius:10px;
+  border:1px solid var(--c-border);
+  background:var(--c-surface-2);
+  color:var(--c-text);
+  font:inherit;
+  font-size:.85rem;
+}
+
+.gym-backfill-check {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:.82rem;
+  color:var(--c-text);
+  padding:2px 0;
+}
+
+.gym-backfill-preview { margin:0; font-size:.78rem; color:var(--c-text-muted); }
+.gym-backfill-submit { width:100%; justify-content:center; }
+
+.gym-backfill-breakdown {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding-top:6px;
+  border-top:1px solid var(--c-border);
+}
+.gym-backfill-breakdown h4 {
+  margin:0;
+  font-size:.75rem;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  color:var(--c-text-dim);
+}
+.gym-backfill-list { display:flex; flex-direction:column; gap:6px; }
+.gym-backfill-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:9px 12px;
+  border-radius:10px;
+  background:var(--c-surface-2);
+  border:1px solid var(--c-border);
+  font-size:.78rem;
+  color:var(--c-text);
+  text-align:left;
+}
+button.gym-backfill-row { width:100%; font:inherit; font-size:.78rem; cursor:pointer; }
+.gym-backfill-row.is-unlocated { border-style:dashed; }
+.gym-backfill-row-name { display:inline-flex; align-items:center; gap:6px; font-weight:600; min-width:0; }
+.gym-backfill-row-meta { color:var(--c-text-muted); font-size:.72rem; flex-shrink:0; }
