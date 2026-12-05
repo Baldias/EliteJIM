@@ -6,6 +6,7 @@ export const EXERCISE_RANGES = [
   { id: '1y', label: '1A', months: 12, period: 'ultimo anno' },
   { id: 'max', label: 'Max', months: null, period: 'da sempre' },
 ];
+export const DEFAULT_EXERCISE_RANGE = '3m';
 
 // First timestamp included in the window ending at `now` (-Infinity for "Max")
 export function rangeStart(rangeId, now) {

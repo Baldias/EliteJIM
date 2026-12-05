@@ -1,7 +1,19 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { getAllExercises, EXERCISES_DB } from '../src/data/exercises';
 import { useStore, getExercise1RMStats } from '../src/store/useStore';
-import { cityFromGeocode, machineHistory, isMachineExercise, gymLabel, detectGymCity } from '../src/utils/gymLocation';
+import {
+  cityFromGeocode,
+  machineHistory,
+  isMachineExercise,
+  gymLabel,
+  detectGymCity,
+  workoutDateKey,
+  manualGymLocation,
+  resolveManualGymLocation,
+  knownGymLocations,
+  unlocatedSummary,
+  workoutsInDateRange,
+} from '../src/utils/gymLocation';
 import { calculateSessionScore } from '../src/utils/gamification';
 
 const cityA = { id: 'it:it-25:milano', name: 'Milano', country: 'IT', region: 'IT-25' };
@@ -139,5 +151,97 @@ describe('GPS and geocoding privacy and failure handling', () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     await expect(detectGymCity()).rejects.toThrow('negato');
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('date-range gym location backfill', () => {
+  const mkWorkout = (id, year, month, day, city = null, kg = 60) => {
+    const startTime = new Date(year, month - 1, day, 18, 30).getTime();
+    return {
+      id,
+      startTime,
+      endTime: startTime + 3600000,
+      ...(city ? { gymLocation: city } : {}),
+      exercises: [{ id: 1, name: 'Chest Press', sets: [{ id: 1, done: true, kg, reps: 10 }] }],
+    };
+  };
+
+  it('formats local calendar dates and builds or reuses manual locations', () => {
+    expect(workoutDateKey(new Date(2025, 0, 5, 23, 55).getTime())).toBe('2025-01-05');
+    expect(workoutDateKey(null)).toBeNull();
+    expect(manualGymLocation('   ')).toBeNull();
+    expect(manualGymLocation('  Palestra Roma  ')).toEqual({ id: 'manual:palestra roma', name: 'Palestra Roma', region: '', country: '' });
+
+    const known = knownGymLocations([mkWorkout(1, 2026, 9, 1, cityA)], { [cityA.id]: 'Virgin Milano' });
+    expect(resolveManualGymLocation('milano', known)).toEqual(cityA);
+    expect(resolveManualGymLocation('Virgin Milano', known)).toEqual(cityA);
+    expect(resolveManualGymLocation('Torino', known)).toEqual({ id: 'manual:torino', name: 'Torino', region: '', country: '' });
+  });
+
+  it('summarizes unlocated workouts and validates inclusive date ranges', () => {
+    const items = [
+      mkWorkout(10, 2026, 1, 10, null),
+      mkWorkout(11, 2026, 2, 15, cityA),
+      mkWorkout(12, 2026, 3, 20, null),
+    ];
+    expect(unlocatedSummary(items)).toEqual({ count: 2, total: 3, firstDate: '2026-01-10', lastDate: '2026-03-20' });
+    expect(workoutsInDateRange(items, '2026-03-20', '2026-01-10').valid).toBe(false);
+    expect(workoutsInDateRange(items, 'bad', '2026-03-20').valid).toBe(false);
+
+    const onlyUnlocated = workoutsInDateRange(items, '2026-01-10', '2026-03-20', { onlyUnlocated: true });
+    expect(onlyUnlocated.valid).toBe(true);
+    expect(onlyUnlocated.matched.map(w => w.id)).toEqual([10, 12]);
+    expect(onlyUnlocated.skippedLocated).toBe(1);
+
+    const allInRange = workoutsInDateRange(items, '2026-01-10', '2026-03-20', { onlyUnlocated: false });
+    expect(allInRange.matched.map(w => w.id)).toEqual([10, 11, 12]);
+    expect(allInRange.skippedLocated).toBe(0);
+  });
+
+  it('assigns locations by date range, supports overwrite/clear/undo, and feeds machineHistory', () => {
+    const items = [
+      mkWorkout(104, 2026, 10, 5, cityB, 110),
+      mkWorkout(103, 2026, 6, 15, null, 75),
+      mkWorkout(102, 2026, 5, 1, cityB, 95),
+      mkWorkout(101, 2026, 4, 1, null, 55),
+    ];
+    useStore.setState({ history: items });
+
+    const res1 = useStore.getState().assignGymLocationByDateRange('2026-04-01', '2026-06-30', cityA, { onlyUnlocated: true });
+    expect(res1.updatedCount).toBe(2);
+
+    let updated = useStore.getState().history;
+    expect(updated.map(w => w.id)).toEqual([104, 103, 102, 101]);
+    expect(updated[1].gymLocation).toEqual(cityA);
+    expect(updated[2].gymLocation).toEqual(cityB);
+    expect(updated[3].gymLocation).toEqual(cityA);
+    expect(updated[1].exercises).toEqual(items[1].exercises);
+
+    // Backfilled sessions immediately scope machineHistory for cityA
+    const scopedForA = machineHistory(updated, 'Chest Press', EXERCISES_DB, { gymLocation: cityA, machineLocationScoped: true });
+    expect(scopedForA.map(w => w.id)).toEqual([103, 101]);
+
+    // Undo restores the exact previous state (unlocated stays without gymLocation key)
+    useStore.getState().restoreGymLocations(res1.previous);
+    updated = useStore.getState().history;
+    expect(updated[1].gymLocation).toBeUndefined();
+    expect(updated[2].gymLocation).toEqual(cityB);
+    expect(updated[3].gymLocation).toBeUndefined();
+
+    // Overwrite all workouts in range, then clear them
+    const manual = manualGymLocation('Palestra Quartiere');
+    const res2 = useStore.getState().assignGymLocationByDateRange('2026-04-01', '2026-06-30', manual, { onlyUnlocated: false });
+    expect(res2.updatedCount).toBe(3);
+    expect(useStore.getState().history[2].gymLocation).toEqual(manual);
+
+    const res3 = useStore.getState().assignGymLocationByDateRange('2026-05-01', '2026-05-01', null, { onlyUnlocated: false });
+    expect(res3.updatedCount).toBe(1);
+    expect(useStore.getState().history[2].gymLocation).toBeUndefined();
+
+    // Restoring res2 brings back cityB for id 102 and unlocated for 101 & 103
+    useStore.getState().restoreGymLocations(res2.previous);
+    expect(useStore.getState().history[1].gymLocation).toBeUndefined();
+    expect(useStore.getState().history[2].gymLocation).toEqual(cityB);
+    expect(useStore.getState().history[3].gymLocation).toBeUndefined();
   });
 });
