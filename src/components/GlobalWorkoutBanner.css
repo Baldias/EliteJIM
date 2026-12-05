@@ -93,3 +93,7 @@
 .global-banner-time {
   font-weight: 900;
 }
+
+.demo-banner ~ .global-workout-banner {
+  top: calc(46px + env(safe-area-inset-top, 0px));
+}

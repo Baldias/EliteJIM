@@ -33,13 +33,16 @@ const SEVERITY_LABEL = {
   optimization: 'Ottimizza',
 };
 
+const EMPTY_ARRAY = [];
+const EMPTY_OBJECT = {};
+
 export function MobileDiagnosticsSection() {
-  const history = useStore(s => s.history || []);
-  const customExercises = useStore(s => s.customExercises || []);
-  const exerciseOverrides = useStore(s => s.exerciseOverrides || {});
+  const history = useStore(s => s.history) || EMPTY_ARRAY;
+  const customExercises = useStore(s => s.customExercises) || EMPTY_ARRAY;
+  const exerciseOverrides = useStore(s => s.exerciseOverrides) || EMPTY_OBJECT;
   const scienceState = useStore(s => s.scienceState);
-  const weightLog = useStore(s => s.weightLog || []);
-  const foodDiary = useStore(s => s.foodDiary || {});
+  const weightLog = useStore(s => s.weightLog) || EMPTY_ARRAY;
+  const foodDiary = useStore(s => s.foodDiary) || EMPTY_OBJECT;
   const bodyweight = useStore(s => s.bodyweight);
 
   const [now] = useState(() => Date.now());

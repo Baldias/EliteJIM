@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import MuscleWeeklyProgress from './MuscleWeeklyProgress';
 import { useStore } from '../../store/useStore';
 import { EXERCISE_CATEGORIES, getAllExercises, getExerciseCategories } from '../../data/exercises';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { ExerciseAutocomplete } from '../../components/ExerciseAutocomplete';
 import { getMuscleLevelByXp } from '../../utils/gamification';
 import { Zap, Search, Trophy, TrendingUp, TrendingDown, Flame, StickyNote, MessageSquareDashed, ChevronRight } from 'lucide-react';
@@ -13,11 +13,15 @@ import { markNoteChanges } from '../../utils/exerciseNotes';
 import { getSessionNote } from '../../utils/sessionNote';
 import { getExerciseStats, sortExercisesByStreakAndRecency } from '../../utils/exerciseStreaks';
 import { estimate1RM, getBodyweightLoad, resolveBodyweight, MAX_RELIABLE_REPS, REFERENCE_BODYWEIGHT_KG } from '../../utils/oneRepMax';
-import { DEFAULT_EXERCISE_RANGE, EXERCISE_RANGES, rangeStart, smoothedChange } from '../../utils/progressRange';
+import { EXERCISE_RANGES, rangeStart, resolveDefaultRange, smoothedChange } from '../../utils/progressRange';
 import { usePinchSteps } from '../../hooks/usePinchSteps';
+import { useChartScrub } from '../../hooks/useChartScrub';
 import WorkoutDetailSheet from '../../components/WorkoutDetailSheet';
 import './ProgressOverload.css';
 import { locale, tr } from '../../i18n';
+
+const EMPTY_ARRAY = [];
+const EMPTY_OBJECT = {};
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const fmtNum = (n) => round1(n).toLocaleString(locale(), { maximumFractionDigits: 1 });
@@ -87,7 +91,7 @@ function SessionStrip({ d, unit, prefix, onOpen }) {
 }
 
 function ChartDot({ cx, cy, payload, selectedTime }) {
-    if (cx == null || cy == null) return null;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
     const dot = payload.isPR
         ? <circle cx={cx} cy={cy} r={5} fill="var(--c-streak)" stroke="var(--c-bg)" strokeWidth={2} />
         : <circle cx={cx} cy={cy} r={3.5} fill="var(--c-bg)" stroke="var(--c-primary)" strokeWidth={2} />;
@@ -96,17 +100,17 @@ function ChartDot({ cx, cy, payload, selectedTime }) {
     const drop = payload.drops?.length ? <rect x={cx - 3} y={cy - 14} width={6} height={6} rx={1.5} fill="var(--c-danger)" /> : null;
     const note = payload.noteChanged ? <circle cx={cx} cy={cy + 11} r={2.5} fill="var(--c-text-muted)" /> : null;
     const ring = payload.time === selectedTime ? <circle cx={cx} cy={cy} r={9} fill="none" stroke="var(--c-text)" strokeOpacity={0.7} strokeWidth={1.5} /> : null;
-    if (!drop && !note && !ring) return dot;
-    return <g>{ring}{dot}{drop}{note}</g>;
+    // data-time lets the finger scrub snap to the dots actually drawn (useChartScrub)
+    return <g data-time={payload.time}>{ring}{dot}{drop}{note}</g>;
 }
 
 function ProgressOverload() {
-    const history = useStore(state => state.history);
-    const customExercises = useStore(state => state.customExercises || []);
-    const exerciseOverrides = useStore(state => state.exerciseOverrides || {});
-    const muscleXP = useStore(state => state.muscleXP) || {};
+    const history = useStore(state => state.history) || EMPTY_ARRAY;
+    const customExercises = useStore(state => state.customExercises) || EMPTY_ARRAY;
+    const exerciseOverrides = useStore(state => state.exerciseOverrides) || EMPTY_OBJECT;
+    const muscleXP = useStore(state => state.muscleXP) || EMPTY_OBJECT;
     const bodyweight = useStore(resolveBodyweight);
-    const aliases = useStore(state => state.gymLocationAliases);
+    const aliases = useStore(state => state.gymLocationAliases) || EMPTY_OBJECT;
     const [locationChoice, setLocationChoice] = useState(null);
     const [rangeChoice, setRangeChoice] = useState(null);
     const [now] = useState(() => Date.now());
@@ -161,15 +165,6 @@ function ProgressOverload() {
     const currentExercise = availableExercises.includes(selectedExercise) ? selectedExercise : '';
     const machine = isMachineExercise(currentExercise, allExercisesDB);
     const locationFilter = machine && locationChoice?.exercise === currentExercise ? locationChoice.value : 'all';
-    const range = rangeChoice?.exercise === currentExercise ? rangeChoice.value : DEFAULT_EXERCISE_RANGE;
-    // Pinch on the chart: zoom in → shorter period (1M), zoom out → longer (1A, Max)
-    const chartPinchRef = usePinchSteps(dir => setRangeChoice(prev => {
-        const cur = prev?.exercise === currentExercise ? prev.value : DEFAULT_EXERCISE_RANGE;
-        const i = EXERCISE_RANGES.findIndex(r => r.id === cur);
-        const next = EXERCISE_RANGES[Math.max(0, Math.min(EXERCISE_RANGES.length - 1, i + dir))];
-        if (next.id !== cur) navigator.vibrate?.(8);
-        return { exercise: currentExercise, value: next.id };
-    }));
 
     // Bodyweight moved by pull-ups, dips, push-ups: their 1RM is the added weight
     const bodyweightLoad = useMemo(
@@ -182,11 +177,13 @@ function ProgressOverload() {
         if (!currentExercise) return [];
         const list = [];
         history.forEach(workout => {
+            const time = Number(workout?.startTime || workout?.endTime);
+            if (!Number.isFinite(time)) return;
             if (machine && locationFilter !== 'all' && locationKey(workout) !== locationFilter) return;
-            const ex = workout.exercises.find(e => e.name === currentExercise);
+            const ex = (workout?.exercises || []).find(e => e?.name === currentExercise);
             if (!ex) return;
             let best = null;
-            ex.sets.filter(s => s.done && !s.isDropset).forEach(s => {
+            (ex.sets || []).filter(s => s?.done && !s.isDropset).forEach(s => {
                 const kg = parseFloat(s.kg) || 0;
                 const reps = parseInt(s.reps, 10) || 0;
                 if (reps <= 0) return;
@@ -197,9 +194,9 @@ function ProgressOverload() {
                 if (better) best = { kg, reps, rm };
             });
             // Drop sets never enter the 1RM: they are only shown on the session
-            const drops = ex.sets.filter(s => s.done && s.isDropset && (parseInt(s.reps, 10) || 0) > 0)
+            const drops = (ex.sets || []).filter(s => s?.done && s.isDropset && (parseInt(s.reps, 10) || 0) > 0)
                 .map(s => ({ kg: parseFloat(s.kg) || 0, reps: parseInt(s.reps, 10) || 0 }));
-            if (best) list.push({ workoutId: workout.id, time: workout.startTime, location: locationKey(workout), locationLabel: machine ? gymLabel(workout.gymLocation, aliases) : null, ...best, drops, note: ex.notes, sessionNote: getSessionNote(workout) });
+            if (best) list.push({ workoutId: workout.id, time, location: locationKey(workout), locationLabel: machine ? gymLabel(workout.gymLocation, aliases) : null, ...best, drops, note: ex.notes, sessionNote: getSessionNote(workout) });
         });
         list.sort((a, b) => a.time - b.time);
 
@@ -217,6 +214,26 @@ function ProgressOverload() {
             return { ...s, value, delta, isPR };
         });
     }, [history, currentExercise, bodyweightLoad, machine, locationFilter, aliases]);
+
+    const defaultRange = useMemo(() => resolveDefaultRange(sessions, now), [sessions, now]);
+    const range = rangeChoice?.exercise === currentExercise ? rangeChoice.value : defaultRange;
+    // Pinch on the chart: zoom in → shorter period (1M), zoom out → longer (1A, Max)
+    const chartPinchRef = usePinchSteps(dir => setRangeChoice(prev => {
+        const cur = prev?.exercise === currentExercise ? prev.value : defaultRange;
+        const i = EXERCISE_RANGES.findIndex(r => r.id === cur);
+        const next = EXERCISE_RANGES[Math.max(0, Math.min(EXERCISE_RANGES.length - 1, i + dir))];
+        if (next.id !== cur) navigator.vibrate?.(8);
+        return { exercise: currentExercise, value: next.id };
+    }));
+    // One finger sliding sideways on the chart moves the selected session, snapping to each dot
+    const chartScrubRef = useChartScrub(time => {
+        setSelectedTime(time);
+        navigator.vibrate?.(4);
+    });
+    const chartRef = useCallback(node => {
+        chartPinchRef(node);
+        chartScrubRef(node);
+    }, [chartPinchRef, chartScrubRef]);
 
     const hasLoad = sessions.some(s => s.kg > 0);
     const unit = hasLoad ? 'kg' : 'reps';
@@ -250,7 +267,7 @@ function ProgressOverload() {
 
     const selected = visibleSessions.find(s => s.time === selectedTime) || visibleSessions[visibleSessions.length - 1] || null;
     const openWorkout = openWorkoutId != null ? history.find(w => w.id === openWorkoutId) : null;
-    const rangeInfo = EXERCISE_RANGES.find(r => r.id === range);
+    const rangeInfo = EXERCISE_RANGES.find(r => r.id === range) || EXERCISE_RANGES[EXERCISE_RANGES.length - 1];
 
     // Hover or drag on the chart previews the nearest session in the strip above
     const pickSession = useCallback((state) => {
@@ -416,14 +433,13 @@ function ProgressOverload() {
                                 )}
 
                                 {visibleSessions.length > 0 && (
-                                    <div className="pg-chart" ref={chartPinchRef}>
+                                    <div className="pg-chart pg-chart--scrub" ref={chartRef}>
                                         <ResponsiveContainer width="100%" height="100%">
                                             <AreaChart
                                                 data={visibleSessions}
                                                 margin={{ top: 16, right: 8, left: -22, bottom: 0 }}
                                                 onMouseMove={pickSession}
                                                 onClick={selectTappedSession}
-                                                onTouchMove={pickSession}
                                             >
                                                 <defs>
                                                     <linearGradient id="pgArea" x1="0" y1="0" x2="0" y2="1">
@@ -455,7 +471,9 @@ function ProgressOverload() {
                                                     allowDecimals={false}
                                                 />
                                                 {/* No floating tooltip: the details live in the strip above, never on top of a point */}
-                                                <Tooltip content={NoTooltip} cursor={{ stroke: 'rgba(255,255,255,0.15)' }} />
+                                                <Tooltip content={NoTooltip} cursor={false} />
+                                                {/* Guide line on the selected session: follows the finger while scrubbing */}
+                                                {selected && <ReferenceLine x={selected.time} stroke="var(--c-text)" strokeOpacity={0.25} strokeWidth={1} />}
                                                 <Area
                                                     type="monotone"
                                                     dataKey="value"
@@ -537,8 +555,8 @@ function ProgressOverload() {
                             {/* Session log */}
                             <h2 className="ej-section-title">{tr('Storico sovraccarico')}</h2>
                             <div className="ej-card pg-log">
-                                {log.map((s) => (
-                                    <div key={s.time} className="pg-log-row">
+                                {log.map((s, idx) => (
+                                    <div key={`${s.workoutId ?? s.time}-${idx}`} className="pg-log-row">
                                         <span className="pg-log-date">{fmtShortDate(s.time)}</span>
                                         <div className="pg-log-main">
                                             <span className="pg-log-set">{s.kg > 0 ? `${fmtNum(s.kg)}kg × ${s.reps}` : `${s.reps} reps`}</span>

@@ -6,13 +6,17 @@ import { Sheet } from '../pages/monitoring/Sheet';
 import './GymLocation.css';
 import { tr } from '../i18n';
 
+const EMPTY_OBJECT = {};
+
 export default function ProgressLocationFilter({ history, exercise, value, onChange }) {
-  const aliases = useStore(s => s.gymLocationAliases);
+  const aliases = useStore(s => s.gymLocationAliases) || EMPTY_OBJECT;
   const rename = useStore(s => s.renameGymLocation);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const locations = new Map();
-  history.filter(w => w.exercises.some(ex => ex.name === exercise && ex.sets.some(s => s.done))).forEach(w => locations.set(locationKey(w), w.gymLocation || null));
+  (history || [])
+    .filter(w => (w?.exercises || []).some(ex => ex?.name === exercise && (ex.sets || []).some(s => s?.done)))
+    .forEach(w => locations.set(locationKey(w), w.gymLocation || null));
   const selected = locations.get(value);
   return <>
     <div className="pg-gym-filter"><MapPin size={17} /><select aria-label={tr('Filtra macchinario per località o palestra')} value={value} onChange={e => onChange(e.target.value)}><option value="all">{tr('Tutte le località')}</option>{[...locations].map(([id, location]) => <option key={id} value={id}>{gymLabel(location, aliases)}</option>)}</select>

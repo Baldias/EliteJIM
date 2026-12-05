@@ -17,6 +17,19 @@ export function rangeStart(rangeId, now) {
   return d.getTime();
 }
 
+// Pick the default window (`3m`) unless every session is older than that, in which
+// case expand through 6m -> 1y -> max so the chart never opens empty when data exists.
+export function resolveDefaultRange(sessions, now) {
+  if (!sessions?.length) return DEFAULT_EXERCISE_RANGE;
+  const startIdx = Math.max(0, EXERCISE_RANGES.findIndex(r => r.id === DEFAULT_EXERCISE_RANGE));
+  for (let i = startIdx; i < EXERCISE_RANGES.length; i++) {
+    const id = EXERCISE_RANGES[i].id;
+    const from = rangeStart(id, now);
+    if (sessions.some(s => s.time >= from)) return id;
+  }
+  return 'max';
+}
+
 /**
  * Percentage change between the start and the end of a series, smoothed:
  * the mean of the first `size` values against the mean of the last `size`,

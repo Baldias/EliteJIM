@@ -1055,7 +1055,22 @@ export const useStore = create(
     {
       name: STORAGE_KEY, // demo mode uses its own key in sessionStorage
       storage: createJSONStorage(getAppStorage),
-      merge: (saved, current) => ({ ...current, ...saved, ...(saved ? { exerciseNotes: resolveExerciseNotes(saved) } : {}), ...existingFeaturePreferences(saved), ...themePreferences(saved), trainingReminder: saved?.trainingReminder || emptyTrainingReminder(), desktopPins: Array.isArray(saved?.desktopPins) ? saved.desktopPins : (current.desktopPins || []) }),
+      merge: (saved, current) => ({
+        ...current,
+        ...saved,
+        ...(saved ? { exerciseNotes: resolveExerciseNotes(saved) } : {}),
+        ...existingFeaturePreferences(saved),
+        ...themePreferences(saved),
+        trainingReminder: saved?.trainingReminder || emptyTrainingReminder(),
+        history: Array.isArray(saved?.history) ? saved.history : current.history,
+        customExercises: Array.isArray(saved?.customExercises) ? saved.customExercises : current.customExercises,
+        exerciseOverrides: saved?.exerciseOverrides && typeof saved.exerciseOverrides === 'object' ? saved.exerciseOverrides : current.exerciseOverrides,
+        gymLocationAliases: saved?.gymLocationAliases && typeof saved.gymLocationAliases === 'object' ? saved.gymLocationAliases : current.gymLocationAliases,
+        muscleXP: saved?.muscleXP && typeof saved.muscleXP === 'object' ? saved.muscleXP : current.muscleXP,
+        weightLog: Array.isArray(saved?.weightLog) ? saved.weightLog : current.weightLog,
+        foodDiary: saved?.foodDiary && typeof saved.foodDiary === 'object' ? saved.foodDiary : current.foodDiary,
+        desktopPins: Array.isArray(saved?.desktopPins) ? saved.desktopPins : (current.desktopPins || []),
+      }),
     }
   )
 );

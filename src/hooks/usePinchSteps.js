@@ -16,7 +16,7 @@ export function usePinchSteps(onStep, { threshold = 1.3 } = {}) {
     const start = (e) => { if (e.touches.length === 2) base = dist(e.touches); };
     const move = (e) => {
       if (e.touches.length !== 2 || !base) return;
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       const ratio = dist(e.touches) / base;
       if (ratio >= threshold) { stepRef.current(-1); base = dist(e.touches); }
       else if (ratio <= 1 / threshold) { stepRef.current(1); base = dist(e.touches); }

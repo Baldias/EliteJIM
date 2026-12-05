@@ -4,8 +4,10 @@ import { useStore } from '../store/useStore';
 import { Sheet } from '../pages/monitoring/Sheet';
 import { tr } from '../i18n';
 
+const EMPTY_ARRAY = [];
+
 export function MobilePinnedStrip() {
-  const desktopPins = useStore(s => s.desktopPins || []);
+  const desktopPins = useStore(s => s.desktopPins) || EMPTY_ARRAY;
   const removeDesktopPin = useStore(s => s.removeDesktopPin);
   const [sheetOpen, setSheetOpen] = useState(false);
 
