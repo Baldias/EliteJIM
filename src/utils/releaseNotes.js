@@ -1,4 +1,4 @@
-export const RELEASE_NOTES_VERSION = '1.6';
+export const RELEASE_NOTES_VERSION = '1.7';
 
 const changes14 = [
   ['Allenamento', [
@@ -65,14 +65,36 @@ const changes16 = [
   ]],
 ];
 
+const changes17 = [
+  ['Desktop Edition', [
+    'Nuova interfaccia desktop stile browser Arc su schermi >= 1024px (completamente isolata dal mobile), in nero OLED con accent colour personalizzabile.',
+    'Sincronizzazione automatica con file o cartella iCloud Drive, salvataggio esplicito su iCloud e Command Palette (⌘K).',
+  ]],
+  ['Analisi e Science Lab', [
+    'Diagnostica automatica "Cosa non va" con filtro anti-rumore (media mobile a 3 sedute e conferma multi-seduta) e pannello guidato "Risolvi".',
+    'Previsioni carichi e ripetizioni attese a carico attuale (+30g / +60g / +90g) con classificazione automatica per singolo esercizio sugli standard mondiali e nuovo Simulatore Traguardo.',
+    'Science Lab desktop con ACWR e Prontezza Deload, Volume medio 30g/3M/6M con score 0–100 su benchmark, SFR, DOTS, Simmetria e Decadimento Rep con benchmark sano 10–25%.',
+    'Nuovo Report editoriale su 30 giorni, 3 mesi o 6 mesi con export PDF e Copia AI.',
+  ]],
+  ['Ponte Desktop ↔ Mobile', [
+    'Nuova sezione "Cosa non va" in Home Mobile sotto la mappa della fatica con le 3 priorità principali, elenco completo e Piano d’azione numerato.',
+    'Funzione "Pinned" da Desktop (promemoria rapidi, metriche Science Lab, segnali e azioni) visibile come striscia compatta in cima alla Home Mobile tramite backup iCloud.',
+  ]],
+  ['Palestre e storico', [
+    'Assegnazione o rimozione rapida della località/palestra su allenamenti pregressi per intervallo di date.',
+  ]],
+];
+
 export function releaseNotesFor(previousVersion) {
   const match = String(previousVersion || '').match(/^(\d+)\.(\d+)(?:\.\d+)?$/);
   const major = match ? Number(match[1]) : 0;
   const minor = match ? Number(match[2]) : 0;
+  const alreadySaw16 = major > 1 || (major === 1 && minor >= 6);
   const alreadySaw15 = major > 1 || (major === 1 && minor >= 5);
   const alreadySaw14 = major > 1 || (major === 1 && minor >= 4);
   return [
-    { version: '1.6', changes: changes16 },
+    { version: '1.7', changes: changes17 },
+    ...(!alreadySaw16 ? [{ version: '1.6', changes: changes16 }] : []),
     ...(!alreadySaw15 ? [{ version: '1.5', changes: changes15 }] : []),
     ...(!alreadySaw14 ? [{ version: '1.4', changes: changes14 }] : []),
   ];

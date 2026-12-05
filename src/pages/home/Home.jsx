@@ -11,6 +11,8 @@ import { AiTemplateModal } from '../../components/AiTemplateModal';
 import { SplitBuilderModal } from '../../components/SplitBuilderModal';
 import { WorkoutDetailSheet } from '../../components/WorkoutDetailSheet';
 import { DailyRecapCard } from '../../components/DailyRecapCard';
+import { MobilePinnedStrip } from '../../components/MobilePinnedStrip';
+import { MobileDiagnosticsSection } from '../../components/MobileDiagnosticsSection';
 import pkg from '../../../package.json';
 import RoutineCard from './RoutineCard';
 import eliteJimLogo from '../../assets/elitejim-logo-script.png?inline';
@@ -233,6 +235,9 @@ function Home() {
 
         <BackupReminderBanner />
 
+        {/* ── PINNED DA DESKTOP (primissima cosa in Home) ──────── */}
+        <MobilePinnedStrip />
+
         {/* ── ALLENAMENTO IN CORSO ───────────────────── */}
         {activeWorkout && (
           <button type="button" className="home-active" onClick={() => navigate('/workout')}>
@@ -345,6 +350,9 @@ function Home() {
         )}
 
         <InteractiveBody />
+
+        {/* ── COSA NON VA (Diagnostica & Piano d'azione) ────────── */}
+        <MobileDiagnosticsSection />
 
         <p className="ej-footer-version">ELITEJIM v{pkg.version.replace(/\.0$/, '')}</p>
 

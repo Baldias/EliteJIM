@@ -408,3 +408,535 @@
   align-items: center;
   gap: 6px;
 }
+
+/* ── Desktop -> Mobile Pinned Strip (top of Home) ───────────── */
+.home-pinned-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--c-surface);
+  border: 1px solid rgba(var(--c-primary-rgb), 0.34);
+  color: var(--c-text);
+  text-align: left;
+  font: inherit;
+  min-width: 0;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.home-pinned-strip:active {
+  transform: scale(0.99);
+}
+
+.home-pinned-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(var(--c-primary-rgb), 0.14);
+  color: var(--c-primary);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.home-pinned-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-pinned-val {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  color: var(--c-text);
+}
+
+.home-pinned-more {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: var(--c-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-pinned-chevron {
+  flex-shrink: 0;
+  color: var(--c-text-muted);
+}
+
+.home-pinned-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-pinned-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.home-pinned-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-pinned-cat {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c-primary);
+}
+
+.home-pinned-card-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-pinned-remove {
+  width: 30px;
+  height: 30px;
+}
+
+.home-pinned-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--c-text);
+  line-height: 1.3;
+}
+
+.home-pinned-card-detail {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--c-text-muted);
+  line-height: 1.45;
+}
+
+/* ── Cosa non va (Mobile Home + Expanded Sheet) ─────────────── */
+.home-diag-score-pill {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  color: var(--c-text-muted);
+}
+
+.home-diag-score-pill strong {
+  color: var(--c-primary);
+  font-weight: 850;
+}
+
+.home-diag-empty {
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.home-diag-empty svg {
+  color: var(--c-primary);
+  flex-shrink: 0;
+}
+
+.home-diag-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-diag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-diag-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  text-align: left;
+  color: var(--c-text);
+  font: inherit;
+}
+
+.home-diag-row.is-critical {
+  border-left: 3px solid var(--c-primary);
+}
+
+.home-diag-row.is-warning {
+  border-left: 3px solid var(--c-text);
+}
+
+.home-diag-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text);
+  flex-shrink: 0;
+}
+
+.home-diag-row.is-critical .home-diag-icon,
+.home-diag-sheet-card.is-critical .home-diag-icon {
+  background: rgba(var(--c-primary-rgb), 0.12);
+  border-color: rgba(var(--c-primary-rgb), 0.35);
+  color: var(--c-primary);
+}
+
+.home-diag-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-diag-row-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.6875rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--c-text-muted);
+}
+
+.home-diag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-text-muted);
+}
+
+.home-diag-dot.is-critical {
+  background: var(--c-primary);
+}
+
+.home-diag-dot.is-warning {
+  background: var(--c-text);
+}
+
+.home-diag-row-title {
+  font-size: 0.875rem;
+  font-weight: 750;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-diag-row-sub {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-diag-chevron {
+  flex-shrink: 0;
+  color: var(--c-text-muted);
+}
+
+.home-diag-expand-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: rgba(var(--c-primary-rgb), 0.12);
+  border: 1px solid rgba(var(--c-primary-rgb), 0.32);
+  color: var(--c-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.home-diag-sheet-head {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.home-diag-sheet-stat {
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.home-diag-sheet-stat span {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-muted);
+}
+
+.home-diag-sheet-stat strong {
+  font-size: 0.98rem;
+  font-weight: 850;
+  color: var(--c-text);
+}
+
+.home-diag-sheet-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  margin-bottom: 14px;
+}
+
+.home-diag-sheet-tab {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 750;
+  color: var(--c-text-muted);
+}
+
+.home-diag-sheet-tab.is-active {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+.home-diag-sheet-list,
+.home-diag-plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.home-diag-sheet-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-diag-sheet-card.is-critical {
+  border-left: 3px solid var(--c-primary);
+}
+
+.home-diag-sheet-card.is-warning {
+  border-left: 3px solid var(--c-text);
+}
+
+.home-diag-sheet-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-diag-cat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.home-diag-cat-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--c-text-muted);
+}
+
+.home-diag-sev-pill {
+  font-size: 0.6875rem;
+  font-weight: 750;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  color: var(--c-text-muted);
+}
+
+.home-diag-sev-pill.is-critical {
+  color: var(--c-primary);
+  border-color: rgba(var(--c-primary-rgb), 0.35);
+}
+
+.home-diag-sev-pill.is-warning {
+  color: var(--c-text);
+}
+
+.home-diag-sheet-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--c-text);
+}
+
+.home-diag-sheet-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--c-text);
+  line-height: 1.45;
+}
+
+.home-diag-sheet-rationale {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--c-text-muted);
+  line-height: 1.4;
+}
+
+.home-diag-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.home-diag-metric {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-diag-metric span {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-muted);
+}
+
+.home-diag-metric strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--c-text);
+}
+
+.home-diag-action {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(var(--c-primary-rgb), 0.08);
+  border: 1px solid rgba(var(--c-primary-rgb), 0.24);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--c-text);
+}
+
+.home-diag-action svg {
+  color: var(--c-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.home-diag-plan-step {
+  padding: 13px 15px;
+  border-radius: 15px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.home-diag-plan-step.is-critical {
+  border-left: 3px solid var(--c-primary);
+}
+
+.home-diag-plan-num {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: var(--c-primary);
+  flex-shrink: 0;
+  line-height: 1.3;
+}
+
+.home-diag-plan-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-diag-plan-meta {
+  font-size: 0.6875rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-muted);
+}
+
+.home-diag-plan-body strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--c-text);
+}
+
+.home-diag-plan-body p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--c-text-muted);
+  line-height: 1.45;
+}

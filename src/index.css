@@ -113,11 +113,11 @@ button:disabled {
 
 /* Aggiungi questa regola in fondo per bloccare l'UI se girano il telefono */
 @media screen and (orientation: landscape) and (max-height: 700px) {
-  #root {
+  :root:not([data-layout="desktop"]) #root {
     display: none;
   }
 
-  body::before {
+  :root:not([data-layout="desktop"]) body::before {
     content: 'Ruota il dispositivo in verticale';
     display: flex;
     justify-content: center;
@@ -127,4 +127,17 @@ button:disabled {
     font-weight: bold;
     background: #121212;
   }
+}
+
+:root[data-layout="desktop"] body {
+  overscroll-behavior: auto;
+  overflow: hidden;
+}
+
+:root[data-layout="desktop"] #root {
+  max-width: none;
+  margin: 0;
+  box-shadow: none;
+  height: 100vh;
+  height: 100dvh;
 }
