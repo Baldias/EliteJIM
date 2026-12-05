@@ -8,7 +8,7 @@ import { tr } from '../i18n';
 
 export function normalizeBackupPayload(parsed) {
   const payload = parsed.state ? parsed : { state: parsed, version: 0 };
-  return { ...payload, state: { ...payload.state, ...existingFeaturePreferences(payload.state), ...themePreferences(payload.state), trainingReminder:payload.state.trainingReminder || emptyTrainingReminder(), scienceState: payload.state.scienceState || emptyScienceState() } };
+  return { ...payload, state: { ...payload.state, ...existingFeaturePreferences(payload.state), ...themePreferences(payload.state), trainingReminder:payload.state.trainingReminder || emptyTrainingReminder(), scienceState: payload.state.scienceState || emptyScienceState(), desktopPins: Array.isArray(payload.state.desktopPins) ? payload.state.desktopPins : [] } };
 }
 
 /**
@@ -51,6 +51,7 @@ export function exportDataBackup() {
           showDropsets: currentState.showDropsets ?? false,
           ...themePreferences(currentState),
           trainingReminder: currentState.trainingReminder || emptyTrainingReminder(),
+          desktopPins: currentState.desktopPins || [],
           autoBackupEnabled: currentState.autoBackupEnabled ?? true,
           autoBackupFrequency: currentState.autoBackupFrequency || 'after_workout',
           lastBackupDate: Date.now()

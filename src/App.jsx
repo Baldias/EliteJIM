@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useDesktopMode } from './desktop/useDesktopMode';
 import { useWorkoutAutoFinish } from './hooks/useWorkoutAutoFinish';
 import { hasCurrentThemeChoice } from './utils/theme';
 import { BrowserRouter, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
@@ -37,6 +38,8 @@ import { SpeedInsights } from '@vercel/speed-insights/react';
 import './App.css';
 import { tr } from './i18n';
 import { SCROLL_MEMORY_PATHS } from './hooks/useScrollMemory';
+
+const DesktopApp = lazy(() => import('./desktop/DesktopApp'));
 
 const NAV_ITEMS = [
   { value: '/science', label: 'Scienza', icon: <Dna size={22} /> },
@@ -84,6 +87,7 @@ function ScrollToTop() {
 }
 
 function AppContent() {
+  const isDesktop = useDesktopMode();
   useWorkoutAutoFinish();
   const themeChosen = useStore(hasCurrentThemeChoice);
   const releaseNotesSeen = useStore(state => state.releaseNotesSeen);
@@ -91,6 +95,14 @@ function AppContent() {
   useEffect(() => {
     initPersistentStorage();
   }, []);
+
+  if (isDesktop) {
+    return (
+      <Suspense fallback={<div style={{ display: 'grid', placeItems: 'center', height: '100dvh', background: '#07090C', color: '#8A94A3', fontFamily: 'Inter, system-ui, sans-serif' }}>EliteJIM Desktop…</div>}>
+        <DesktopApp />
+      </Suspense>
+    );
+  }
 
   if (!themeChosen) return <><DemoBanner /><ThemeOnboarding /></>;
   if (releaseNotesSeen !== RELEASE_NOTES_VERSION) return <><DemoBanner /><div className="ej-page release-background"><div className="ej-glow" aria-hidden="true" /></div><ReleaseNotes previousVersion={releaseNotesSeen} onClose={() => dismissReleaseNotes(RELEASE_NOTES_VERSION)} /></>;

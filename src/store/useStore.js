@@ -222,9 +222,51 @@ export const useStore = create(
       lastBackupDate: null,
       dismissedBackupReminderUntil: null,
       isStoragePersisted: false,
+      desktopPins: [],
 
       // Demo link: fake history in place of the empty defaults (see demo/demoMode.js)
       ...(IS_DEMO ? buildDemoState() : {}),
+
+      // --- Desktop ↔ Mobile Pinned Bridge ---
+      toggleDesktopPin: (pin) => set((state) => {
+        if (!pin?.id) return state;
+        const prev = state.desktopPins || [];
+        if (prev.some(p => p.id === pin.id)) {
+          return { desktopPins: prev.filter(p => p.id !== pin.id) };
+        }
+        const entry = {
+          id: String(pin.id),
+          kind: pin.kind || 'note',
+          categoryLabel: String(pin.categoryLabel || 'Pinned'),
+          title: String(pin.title || '').trim(),
+          value: pin.value != null ? String(pin.value) : null,
+          detail: String(pin.detail || '').trim(),
+          action: pin.action ? String(pin.action).trim() : null,
+          metrics: Array.isArray(pin.metrics) ? pin.metrics.slice(0, 2) : [],
+          pinnedAt: Date.now(),
+        };
+        if (!entry.title) return state;
+        return { desktopPins: [entry, ...prev].slice(0, 12) };
+      }),
+      addDesktopNotePin: ({ title, detail = '' }) => set((state) => {
+        const cleanTitle = String(title || '').trim();
+        if (!cleanTitle) return state;
+        const entry = {
+          id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          kind: 'note',
+          categoryLabel: 'Promemoria',
+          title: cleanTitle,
+          value: null,
+          detail: String(detail || '').trim(),
+          action: null,
+          metrics: [],
+          pinnedAt: Date.now(),
+        };
+        return { desktopPins: [entry, ...(state.desktopPins || [])].slice(0, 12) };
+      }),
+      removeDesktopPin: (id) => set((state) => ({
+        desktopPins: (state.desktopPins || []).filter(p => p.id !== id),
+      })),
 
       // --- Backup & Storage Actions ---
       setAutoBackupSettings: (settings) => set((state) => ({ ...state, ...settings })),
@@ -1000,7 +1042,7 @@ export const useStore = create(
     {
       name: STORAGE_KEY, // demo mode uses its own key in sessionStorage
       storage: createJSONStorage(getAppStorage),
-      merge: (saved, current) => ({ ...current, ...saved, ...(saved ? { exerciseNotes: resolveExerciseNotes(saved) } : {}), ...existingFeaturePreferences(saved), ...themePreferences(saved), trainingReminder: saved?.trainingReminder || emptyTrainingReminder() }),
+      merge: (saved, current) => ({ ...current, ...saved, ...(saved ? { exerciseNotes: resolveExerciseNotes(saved) } : {}), ...existingFeaturePreferences(saved), ...themePreferences(saved), trainingReminder: saved?.trainingReminder || emptyTrainingReminder(), desktopPins: Array.isArray(saved?.desktopPins) ? saved.desktopPins : (current.desktopPins || []) }),
     }
   )
 );
