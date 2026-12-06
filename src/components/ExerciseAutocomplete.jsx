@@ -4,12 +4,16 @@ import { EXERCISES_DB, getAllExercises, getExerciseCategories } from '../data/ex
 import './Autocomplete.css';
 import { tr } from '../i18n';
 
+const EMPTY_ARRAY = [];
+const EMPTY_OBJECT = {};
+
 export function ExerciseAutocomplete({ value, onChange, placeholder = tr('Cerca esercizio...'), options = null, onSelect }) {
-  const customExercises = useStore(state => state.customExercises || []);
-  const exerciseOverrides = useStore(state => state.exerciseOverrides || {});
+  const customExercises = useStore(state => state.customExercises) || EMPTY_ARRAY;
+  const exerciseOverrides = useStore(state => state.exerciseOverrides) || EMPTY_OBJECT;
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const wrapperRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Close dropdown if clicked outside
   useEffect(() => {
@@ -43,6 +47,7 @@ export function ExerciseAutocomplete({ value, onChange, placeholder = tr('Cerca 
   return (
     <div ref={wrapperRef} className="autocomplete-wrapper">
       <input
+        ref={inputRef}
         type="text"
         className="autocomplete-input"
         placeholder={placeholder}
@@ -77,6 +82,7 @@ export function ExerciseAutocomplete({ value, onChange, placeholder = tr('Cerca 
                     onChange(name);
                     onSelect?.(name);
                     setIsOpen(false);
+                    inputRef.current?.blur();
                   }}
                 >
                   <span className="ac-name">{name}</span>

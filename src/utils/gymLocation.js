@@ -14,7 +14,7 @@ export function machineHistory(history, name, db, workout) {
   const local = history.filter(previous => locationKey(previous) === locationKey(workout));
   return local.some(previous => hasDoneSets(previous, name)) ? local : history;
 }
-export const gymLabel = (location, aliases = {}) => location ? aliases[location.id] || location.name : tr('Località non disponibile');
+export const gymLabel = (location, aliases) => location ? (aliases?.[location.id] || location.name) : tr('Località non disponibile');
 
 export function cityFromGeocode(data) {
   const name = String(data.city || data.locality || '').trim();
