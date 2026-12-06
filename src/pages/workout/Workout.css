@@ -934,7 +934,7 @@
   z-index: 45;
   border-bottom-left-radius: 12px;
   border-bottom-right-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 126, 167, 0.4);
+  box-shadow: 0 4px 12px rgba(var(--primary-color-rgb), 0.4);
 }
 
 .rest-info {

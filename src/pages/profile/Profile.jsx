@@ -5,7 +5,8 @@ import { useWeeklyStreak } from '../../hooks/useWeeklyStreak';
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Settings as SettingsIcon, Trash2, Flame, Trophy, Edit2, Sparkles, MessageSquareDashed } from 'lucide-react';
 import { getSessionNote } from '../../utils/sessionNote';
 import { SwipeToDelete } from '../../components/SwipeToDelete';
-import { calculateLast7DaysVolume, getVolumeStatus, RP_LANDMARKS } from '../../utils/rpVolume';
+import { calculateLast7DaysVolume, getVolumeStatus, getRpLandmarks } from '../../utils/rpVolume';
+import { resolveUserGender } from '../../utils/splits';
 import { getAllExercises } from '../../data/exercises';
 import { getRankByXp } from '../../utils/gamification';
 import { computeOverloadStats } from '../../utils/overload';
@@ -42,6 +43,9 @@ function Profile() {
   const userXP = useStore(state => state.userXP);
   const { currentStreak } = useWeeklyStreak();
   const showScience = useStore(state => state.showScience);
+  const scienceState = useStore(state => state.scienceState);
+  const scienceReport = useStore(state => state.scienceReport);
+  const nutritionGoals = useStore(state => state.nutritionGoals);
   const useLegacyVolume = useStore(state => hasLegacyScience(state.scienceReport, state.scienceState));
   const _customExercises = useStore(state => state.customExercises);
   const customExercises = useMemo(() => _customExercises || [], [_customExercises]);
@@ -230,8 +234,9 @@ function Profile() {
 
             {Object.entries(rpVolumes).map(([category, sets]) => {
               if (sets === 0) return null;
-              const status = getVolumeStatus(sets, category);
-              const landmarks = RP_LANDMARKS[category];
+              const profileGender = resolveUserGender({ scienceState, scienceReport, nutritionGoals });
+              const status = getVolumeStatus(sets, category, profileGender);
+              const landmarks = getRpLandmarks(profileGender)[category];
               const maxTarget = landmarks.MRV || landmarks.MAV_MAX || sets || 1;
               const visualPercent = Math.min(100, (sets / maxTarget) * 100);
 

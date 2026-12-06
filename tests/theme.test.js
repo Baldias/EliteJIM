@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { useStore } from '../src/store/useStore';
-import { bindTheme, hasCurrentThemeChoice, THEME_SELECTION_VERSION, themePreferences } from '../src/utils/theme';
+import { bindTheme, hasCurrentThemeChoice, scienceIntensityColors, THEME_SELECTION_VERSION, themePreferences } from '../src/utils/theme';
 import { normalizeBackupPayload } from '../src/utils/backup';
 const initial = useStore.getInitialState();
 afterEach(() => useStore.setState(initial, true));
@@ -49,6 +49,17 @@ describe('theme selection and compatibility', () => {
     useStore.getState().chooseTheme('og','invalid');
     expect(useStore.getState().scienceGlow).toBe('green');
     expect(themePreferences({scienceGlow:'invalid'}).scienceGlow).toBe('gold');
+  });
+
+  it('builds distinct 5-step hex intensity ramps for all five glow options and falls back to gold', () => {
+    const ramps = ['gold', 'blue', 'purple', 'pink', 'green'].map(glow => {
+      const ramp = scienceIntensityColors(glow);
+      expect(ramp).toHaveLength(5);
+      ramp.forEach(hex => expect(hex).toMatch(/^#[0-9a-f]{6}$/i));
+      return ramp.join(',');
+    });
+    expect(new Set(ramps).size).toBe(5);
+    expect(scienceIntensityColors('invalid')).toEqual(scienceIntensityColors('gold'));
   });
 
 });

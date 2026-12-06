@@ -2,7 +2,8 @@ import { getAllExercises } from '../../data/exercises';
 import { resolveBodyweight } from '../../utils/oneRepMax';
 import { computeOverloadStats } from '../../utils/overload';
 import { FATIGUE_MUSCLES, muscleSessions, WAIT_FROM } from '../../utils/muscleFatigue';
-import { SCIENCE_VOLUME_REFERENCES } from '../../utils/scienceReferences';
+import { getScienceVolumeReferences } from '../../utils/scienceReferences';
+import { resolveUserGender } from '../../utils/splits';
 import { classifyScienceExercise, OPTIONAL_MUSCLES, SCIENCE_MUSCLES } from '../../utils/scienceV3';
 import { dayTotals, toDateKey, weeklyRate, weightTrend } from '../../utils/nutrition';
 import { buildMonthlyForecastMatrix } from './loadForecast';
@@ -49,6 +50,11 @@ export function runAthleteDiagnostics(state = {}, { now = Date.now(), windowDays
   const db = getAllExercises(state?.customExercises || [], state?.exerciseOverrides || {});
   const science = state?.scienceState;
   const bw = resolveBodyweight(state) || 75;
+  const gender = resolveUserGender(state);
+  const volumeRefs = getScienceVolumeReferences(gender);
+  const effectiveCoreMuscles = gender === 'female'
+    ? ['Glutei', 'Quadricipiti', 'Femorali', 'Dorso', 'Spalle']
+    : CORE_MUSCLES;
   const alerts = [];
 
   // Weekly direct sets per muscle for the last 4 complete/active weeks
@@ -103,7 +109,7 @@ export function runAthleteDiagnostics(state = {}, { now = Date.now(), windowDays
     if (ex.momentum === 'regressing' || (ex.series.length >= 4 && consecutiveDrops >= 2 && smoothedDrop <= -3.0)) {
       const muscleWeeks = weeklySetsByMuscle[ex.category] || [0, 0, 0, 0];
       const avgWeekly = Math.round(((muscleWeeks[0] + muscleWeeks[1] + muscleWeeks[2]) / 3) * 10) / 10;
-      const mrv = SCIENCE_VOLUME_REFERENCES[ex.category]?.mrv || 20;
+      const mrv = volumeRefs[ex.category]?.mrv || 20;
       const highVol = avgWeekly >= mrv * 0.85;
       alerts.push({
         id: `reg-${ex.name}`,
@@ -146,8 +152,8 @@ export function runAthleteDiagnostics(state = {}, { now = Date.now(), windowDays
 
   // 3. Under-MEV (last 3 completed weeks, only when user trains regularly)
   if (weeklyFreq >= 1.75) {
-    for (const muscle of CORE_MUSCLES) {
-      const mev = SCIENCE_VOLUME_REFERENCES[muscle]?.mev ?? 0;
+    for (const muscle of effectiveCoreMuscles) {
+      const mev = volumeRefs[muscle]?.mev ?? 0;
       if (mev <= 0) continue;
       const w = weeklySetsByMuscle[muscle];
       const completed3 = w.slice(0, 3);
@@ -179,7 +185,7 @@ export function runAthleteDiagnostics(state = {}, { now = Date.now(), windowDays
 
   // 4. Junk Volume (Per-session > 10 direct sets OR weekly > MRV)
   for (const muscle of SCIENCE_MUSCLES) {
-    const mrv = SCIENCE_VOLUME_REFERENCES[muscle]?.mrv ?? 24;
+    const mrv = volumeRefs[muscle]?.mrv ?? 24;
     const w = weeklySetsByMuscle[muscle];
     const overWeeks = w.filter(v => v > mrv).length;
     if (overWeeks >= 2) {
@@ -195,7 +201,7 @@ export function runAthleteDiagnostics(state = {}, { now = Date.now(), windowDays
           { label: 'MRV riferimento', value: `${mrv} serie` },
         ],
         rationale: 'Oltre l’MRV la fatica sistemica e il danno muscolare superano la capacità di adattamento.',
-        action: `Taglia il volume settimanale su ${muscle} riportandolo in fascia MAV (${SCIENCE_VOLUME_REFERENCES[muscle].mav.join('–')} serie).`,
+        action: `Taglia il volume settimanale su ${muscle} riportandolo in fascia MAV (${volumeRefs[muscle].mav.join('–')} serie).`,
         targetRoute: '/science',
         targetFilter: muscle,
       });

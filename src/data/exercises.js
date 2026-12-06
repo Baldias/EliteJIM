@@ -135,6 +135,7 @@ export const EXERCISES_DB = [
   { id: 'b14', name: 'Trazioni zavorrate', category: EXERCISE_CATEGORIES.BACK, equipmentType: B, bodyweightRatio: 1 },
   { id: 'b15', name: 'Pulley Basso Singolo', category: EXERCISE_CATEGORIES.BACK, equipmentType: M },
   { id: 'b16', name: 'Lat Machine Dietro Nuca', category: EXERCISE_CATEGORIES.BACK, equipmentType: M },
+  { id: 'bk1', name: 'Chest-Supported Row (Rematore con Supporto)', category: EXERCISE_CATEGORIES.BACK, secondaryCategories: [EXERCISE_CATEGORIES.BICEPS], equipmentType: M },
 
   // --- GAMBE (LEGS) ---
   { id: 'l1', name: 'Squat con Bilanciere', category: EXERCISE_CATEGORIES.QUADRICEPS, equipmentType: B },
@@ -161,6 +162,15 @@ export const EXERCISES_DB = [
   { id: 'l22', name: 'Donkey Calf Raise', category: EXERCISE_CATEGORIES.CALVES, equipmentType: M },
   { id: 'l23', name: 'Calf Raise su Gradino (Single Leg)', category: EXERCISE_CATEGORIES.CALVES, equipmentType: D },
   { id: 'l24', name: 'Tibiale Anteriore al Cavo/Macchina', category: EXERCISE_CATEGORIES.CALVES, equipmentType: M },
+  { id: 'gl1', name: 'Affondi al MultiPower su Rialzo (Focus Glutei)', category: EXERCISE_CATEGORIES.GLUTES, secondaryCategories: [EXERCISE_CATEGORIES.QUADRICEPS], equipmentType: M },
+  { id: 'gl2', name: 'Affondi Camminati Manubri (Focus Glutei)', category: EXERCISE_CATEGORIES.GLUTES, secondaryCategories: [EXERCISE_CATEGORIES.QUADRICEPS], equipmentType: D },
+  { id: 'gl3', name: 'Hyperextension 45° (Focus Glutei)', category: EXERCISE_CATEGORIES.GLUTES, secondaryCategories: [EXERCISE_CATEGORIES.HAMSTRINGS], equipmentType: B },
+  { id: 'gl4', name: 'Bulgarian Split Squat (Focus Glutei)', category: EXERCISE_CATEGORIES.GLUTES, secondaryCategories: [EXERCISE_CATEGORIES.QUADRICEPS], equipmentType: D },
+  { id: 'gl5', name: 'Hip Thrust alla Macchina', category: EXERCISE_CATEGORIES.GLUTES, equipmentType: M },
+  { id: 'gl6', name: 'Step Up Alto (Focus Glutei)', category: EXERCISE_CATEGORIES.GLUTES, secondaryCategories: [EXERCISE_CATEGORIES.QUADRICEPS], equipmentType: D },
+  { id: 'hm1', name: 'Leg Curl Seduto', category: EXERCISE_CATEGORIES.HAMSTRINGS, equipmentType: M },
+  { id: 'hm2', name: 'Leg Curl Sdraiato', category: EXERCISE_CATEGORIES.HAMSTRINGS, equipmentType: M },
+  { id: 'q1', name: 'Pendulum Squat', category: EXERCISE_CATEGORIES.QUADRICEPS, secondaryCategories: [EXERCISE_CATEGORIES.GLUTES], equipmentType: M },
 
   // --- SPALLE (SHOULDERS) ---
   { id: 's1', name: 'Military Press', category: EXERCISE_CATEGORIES.SHOULDERS, secondaryCategories: [EXERCISE_CATEGORIES.TRICEPS], equipmentType: B },
@@ -191,6 +201,7 @@ export const EXERCISES_DB = [
   { id: 'bi8', name: 'Spider Curl', category: EXERCISE_CATEGORIES.BICEPS, equipmentType: B },
   { id: 'bi9', name: 'Curl Manubri Alternati', category: EXERCISE_CATEGORIES.BICEPS, equipmentType: D },
   { id: 'bi10', name: 'Zottman Curl', category: EXERCISE_CATEGORIES.BICEPS, secondaryCategories: [EXERCISE_CATEGORIES.FOREARMS], equipmentType: D },
+  { id: 'bi11', name: 'Bayesian Curl al Cavo', category: EXERCISE_CATEGORIES.BICEPS, equipmentType: M },
 
   // --- TRICIPITI (TRICEPS) ---
   { id: 'tr1', name: 'Pushdown Tricipiti ai Cavi', category: EXERCISE_CATEGORIES.TRICEPS, equipmentType: M },

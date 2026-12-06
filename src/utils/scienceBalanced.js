@@ -2,10 +2,20 @@ import { scienceReference } from './scienceReferences';
 
 export const BALANCED_VOLUME_VERSION = 1;
 export const SCIENCE_SESSION_SET_LIMIT = 20;
-const lowerPriority = new Set(['Polpacci', 'Addome', 'Femorali']);
+export const SCIENCE_FEMALE_SESSION_SET_LIMIT = 24;
+
+const maleLowerPriority = new Set(['Polpacci', 'Addome', 'Femorali']);
+// For female profiles, hamstrings, glutes and quads are NEVER cut first.
+const femaleLowerPriority = new Set(['Polpacci', 'Addome', 'Petto', 'Bicipiti', 'Tricipiti', 'Spalle']);
+const lowerPriorityFor = gender => (gender === 'female' ? femaleLowerPriority : maleLowerPriority);
+
 const sum = values => Object.values(values).reduce((n, value) => n + value, 0);
+
+export const scienceSessionSetLimit = profile =>
+  (profile?.gender === 'female' ? SCIENCE_FEMALE_SESSION_SET_LIMIT : SCIENCE_SESSION_SET_LIMIT);
+
 export const scienceSessionBudget = (profile, program, week = program?.currentWeek) =>
-  SCIENCE_SESSION_SET_LIMIT * Math.min(7, Math.max(1, Math.round(Number(program?.sessionPlans?.[week]?.plannedSessions ?? profile.daysPerWeek)) || 4));
+  scienceSessionSetLimit(profile) * Math.min(7, Math.max(1, Math.round(Number(program?.sessionPlans?.[week]?.plannedSessions ?? profile.daysPerWeek)) || 4));
 
 // Targets before the cut for this week's planned sessions. A later change of
 // sessions refits from these, so choosing fewer sessions is never permanent.
@@ -19,16 +29,17 @@ export function scienceSessionBaseTargets(program) {
 }
 
 // Integer water filling: comparable progress from each district's MEV towards
-// the low MAV, with a small delay for calves, abs and hamstrings.
-export function fitBalancedTargets(desired, budget, floors) {
+// the low MAV, with a small delay for lower-priority districts.
+export function fitBalancedTargets(desired, budget, floors, gender = 'unspecified') {
+  const lowerPriority = lowerPriorityFor(gender);
   const names = Object.keys(desired);
-  const targets = Object.fromEntries(names.map(m => [m, Math.min(desired[m], floors?.[m] ?? Math.max(2, scienceReference(m).mev))]));
+  const targets = Object.fromEntries(names.map(m => [m, Math.min(desired[m], floors?.[m] ?? Math.max(2, scienceReference(m, 'beginner', gender).mev))]));
   const minimum = m => desired[m] > 0 && budget >= names.filter(n => desired[n] > 0).length ? 1 : 0;
   while (sum(targets) > budget) {
     const available = names.filter(m => targets[m] > minimum(m));
     if (!available.length) break;
     available.sort((a, b) => Number(lowerPriority.has(b)) - Number(lowerPriority.has(a))
-      || targets[b] / Math.max(1, floors?.[b] ?? scienceReference(b).mev) - targets[a] / Math.max(1, floors?.[a] ?? scienceReference(a).mev)
+      || targets[b] / Math.max(1, floors?.[b] ?? scienceReference(b, 'beginner', gender).mev) - targets[a] / Math.max(1, floors?.[a] ?? scienceReference(a, 'beginner', gender).mev)
       || targets[b] - targets[a] || a.localeCompare(b));
     targets[available[0]]--;
   }
@@ -44,23 +55,30 @@ export function fitBalancedTargets(desired, budget, floors) {
 }
 
 export function balancedStartingTargets(muscles, profile, roles = {}) {
-  const desired = Object.fromEntries(muscles.map(m => [m, roles[m] === 'off' ? 0 : roles[m] === 'maintenance' ? scienceReference(m).mv : scienceReference(m).mav[0]]));
-  return fitBalancedTargets(desired, scienceSessionBudget(profile));
+  const gender = profile?.gender || 'unspecified';
+  const experience = profile?.experience || 'beginner';
+  const desired = Object.fromEntries(muscles.map(m => [m, roles[m] === 'off' ? 0 : roles[m] === 'maintenance' ? scienceReference(m, experience, gender).mv : scienceReference(m, experience, gender).balancedStart]));
+  return fitBalancedTargets(desired, scienceSessionBudget(profile), undefined, gender);
 }
 
 export function allocateBalancedGrowth(program, profile, candidates, increments, scores = {}) {
+  const gender = profile?.gender || 'unspecified';
+  const lowerPriority = lowerPriorityFor(gender);
   const cap = scienceSessionBudget(profile, program, program.currentWeek + 1);
   // A lower session count immediately caps future prescriptions, including
   // old protocols. Original workouts and archived targets are never edited.
-  const targets = sum(program.targets) > cap ? fitBalancedTargets(program.targets, cap) : { ...program.targets };
+  const targets = sum(program.targets) > cap ? fitBalancedTargets(program.targets, cap, undefined, gender) : { ...program.targets };
   const reductions = Object.fromEntries(Object.keys(targets).filter(m => targets[m] < program.targets[m]).map(m => [m, program.targets[m] - targets[m]]));
   const increases = {};
   const names = [...candidates].filter(m => !reductions[m]).sort((a, b) => (scores[b] ?? 1) - (scores[a] ?? 1)
     || targets[a] / (program.landmarks[a]?.mavTarget || program.ceilings[a]) - targets[b] / (program.landmarks[b]?.mavTarget || program.ceilings[b]) || a.localeCompare(b));
-  const limit = Math.max(1, Math.floor(sum(program.initialTargets || program.targets) * 0.1));
-  const belowMev = Object.keys(program.initialTargets || targets).some(m => (program.initialTargets?.[m] ?? targets[m]) < scienceReference(m).mev);
+  const baseTotal = sum(program.initialTargets || program.targets);
+  const limit = gender === 'female'
+    ? Math.max(5, Math.round(baseTotal * 0.14))
+    : Math.max(1, Math.floor(baseTotal * 0.1));
+  const belowMev = Object.keys(program.initialTargets || targets).some(m => (program.initialTargets?.[m] ?? targets[m]) < scienceReference(m, 'beginner', gender).mev);
   const donorFloor = m => Math.max(targets[m] > 0 ? 1 : 0,
-    belowMev && lowerPriority.has(m) ? 1 : Math.min(program.initialTargets?.[m] ?? targets[m], scienceReference(m).mev));
+    belowMev && lowerPriority.has(m) ? 1 : Math.min(program.initialTargets?.[m] ?? targets[m], scienceReference(m, 'beginner', gender).mev));
   let steps = 0;
   // One set per pass shares headroom before giving any district a second set.
   while (steps < limit) {

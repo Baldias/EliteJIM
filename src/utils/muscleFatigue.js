@@ -32,8 +32,10 @@ export const FATIGUE_WINDOW_HOURS = 96;
 export const READY_BELOW = 0.25;
 export const WAIT_FROM = 0.5;
 const FULL_DOSE = 6;
+const FEMALE_FULL_DOSE = 8;
 const SYNERGIST = 0.5;
 const LOWER_BODY = new Set(['quadriceps', 'hamstring', 'gluteal', 'lower-back', 'adductor', 'abductors']);
+const GLUTE_MUSCLES = new Set(['gluteal', 'abductors']);
 
 // react-body-highlighter muscle ids shown on the map, with the Italian label.
 export const FATIGUE_MUSCLES = {
@@ -87,6 +89,7 @@ export function categoryTargets(category, exerciseName = '') {
       return { primary: ['hamstring', 'gluteal'], assist: ['lower-back', 'adductor', 'forearm'] };
     case EXERCISE_CATEGORIES.GLUTES:
       if (has(name, 'abductor')) return { primary: ['abductors'], assist: ['gluteal'] };
+      if (has(name, 'affond', 'bulgarian', 'step up')) return { primary: ['gluteal'], assist: ['quadriceps', 'hamstring'] };
       return { primary: ['gluteal'], assist: ['hamstring'] };
     case EXERCISE_CATEGORIES.CALVES:
       return { primary: ['calves'], assist: [] };
@@ -135,13 +138,22 @@ const setValue = set => {
   return set.isRestPause ? PARTIAL_SET : 1;
 };
 
-export const recoveryHours = (muscle, dose) => {
+export const recoveryHours = (muscle, dose, gender = 'unspecified') => {
+  if (gender === 'female') {
+    // Hunter 2014 / Ansdell et al. 2020 / Henselmans: higher Type I oxidative
+    // fiber share, estrogen-mediated membrane protection and lower absolute
+    // axial load shorten peripheral recovery (~15% faster) and allow 3x/week
+    // glute training without an artificial 1.2x lower-body penalty on glutes.
+    const base = Math.min(72, Math.max(20, 20 + 5.2 * dose)) * 0.85;
+    if (GLUTE_MUSCLES.has(muscle)) return base;
+    return LOWER_BODY.has(muscle) ? base * 1.05 : base;
+  }
   const base = Math.min(72, Math.max(24, 24 + 6 * dose));
   return LOWER_BODY.has(muscle) ? base * 1.2 : base;
 };
 
 /** Per-session doses for each muscle in the fatigue window. */
-export function muscleSessions(history = [], allExercises = [], now = Date.now()) {
+export function muscleSessions(history = [], allExercises = [], now = Date.now(), gender = 'unspecified') {
   const from = now - FATIGUE_WINDOW_HOURS * HOUR;
   const sessions = {};
   history.forEach(workout => {
@@ -156,16 +168,16 @@ export function muscleSessions(history = [], allExercises = [], now = Date.now()
       });
     });
     Object.entries(doses).forEach(([m, dose]) => {
-      (sessions[m] ||= []).push({ at: end, dose, hours: recoveryHours(m, dose) });
+      (sessions[m] ||= []).push({ at: end, dose, hours: recoveryHours(m, dose, gender) });
     });
   });
   return sessions;
 }
 
-const fatigueAt = (sessions, t) => Math.min(1, sessions.reduce((sum, s) => {
+const fatigueAt = (sessions, t, fullDose = FULL_DOSE) => Math.min(1, sessions.reduce((sum, s) => {
   const elapsed = (t - s.at) / HOUR;
   if (elapsed < 0 || elapsed >= s.hours) return sum;
-  return sum + Math.min(1, s.dose / FULL_DOSE) * (1 - elapsed / s.hours);
+  return sum + Math.min(1, s.dose / fullDose) * (1 - elapsed / s.hours);
 }, 0));
 
 /**
@@ -173,15 +185,17 @@ const fatigueAt = (sessions, t) => Math.min(1, sessions.reduce((sum, s) => {
  * { muscle, fatigue (0-1), sets (weighted, last 96 h), lastAt, readyInHours }.
  * Sorted from most to least fatigued.
  */
-export function computeMuscleFatigue(history = [], allExercises = [], now = Date.now()) {
-  const sessions = muscleSessions(history, allExercises, now);
+export function computeMuscleFatigue(history = [], allExercises = [], now = Date.now(), options = {}) {
+  const gender = options?.gender || 'unspecified';
+  const fullDose = gender === 'female' ? FEMALE_FULL_DOSE : FULL_DOSE;
+  const sessions = muscleSessions(history, allExercises, now, gender);
   return Object.entries(sessions).map(([muscle, list]) => {
-    const fatigue = fatigueAt(list, now);
+    const fatigue = fatigueAt(list, now, fullDose);
     let readyInHours = 0;
     if (fatigue >= READY_BELOW) {
       readyInHours = FATIGUE_WINDOW_HOURS;
       for (let h = 1; h <= FATIGUE_WINDOW_HOURS; h++) {
-        if (fatigueAt(list, now + h * HOUR) < READY_BELOW) { readyInHours = h; break; }
+        if (fatigueAt(list, now + h * HOUR, fullDose) < READY_BELOW) { readyInHours = h; break; }
       }
     }
     return {

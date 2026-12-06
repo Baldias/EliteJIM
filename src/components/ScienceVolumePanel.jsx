@@ -36,7 +36,7 @@ export function ScienceVolumePanel({ compact = false, collapsible = false, edita
   const db = useMemo(() => getAllExercises(custom, overrides), [custom, overrides]);
   if (!enabled || hasLegacyScience(legacy, science) || !science?.program) return null;
   const p = science.program;
-  const summary = scienceWeekPreview(science, history, db, previewWeek ?? Math.min(p.currentWeek, 5), now);
+  const summary = scienceWeekPreview(science, history, db, previewWeek ?? Math.min(p.currentWeek, p.plannedWeeks || 5), now);
   const estimated = summary.kind === 'estimate' || summary.kind === 'deload-estimate';
   const canEdit = editable && p.status === 'active' && summary.kind === 'current';
   if (!summary?.muscles && !summary?.volumes) return null;

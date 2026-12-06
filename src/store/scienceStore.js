@@ -1,12 +1,12 @@
 import { BALANCED_VOLUME_VERSION, fitBalancedTargets, scienceSessionBudget, scienceSessionBaseTargets } from '../utils/scienceBalanced';
 import { getAllExercises, normalizeName } from '../data/exercises';
-import { SCIENCE_REFERENCE_VERSION } from '../utils/scienceReferences';
+import { SCIENCE_REFERENCE_VERSION, FEMALE_SCIENCE_VERSION } from '../utils/scienceReferences';
 import { migrateLegacyScience } from '../utils/scienceMigration';
 import { applyScienceBackfill } from '../utils/scienceBackfill';
 import { decideLegacyDynamicVolume, scienceTrackingEnabled } from '../utils/scienceEvolution';
 import { tr } from '../i18n';
 import {
-  SCIENCE_MUSCLES, OPTIONAL_MUSCLES, emptyScienceState, hasLegacyScience,
+  SCIENCE_MUSCLES, optionalMusclesForGender, emptyScienceState, hasLegacyScience,
   createScienceProgram, closeScienceWeek, respondScienceRecommendation,
   classifyScienceExercise as defaultScienceClassification,
 } from '../utils/scienceV3';
@@ -30,7 +30,7 @@ function startProgram(state, input, now, restart = false) {
     daysPerWeek: clamp(input.daysPerWeek, 1, 7, 4),
     minutesPerSession: clamp(input.minutesPerSession, 15, 240, 60),
     priorities: [...new Set(input.priorities || [])].filter(m => SCIENCE_MUSCLES.includes(m) && !(input.gender === 'male' && m === 'Glutei')).slice(0, 3),
-    optionalMuscles: (input.optionalMuscles || []).filter(m => OPTIONAL_MUSCLES.includes(m)),
+    optionalMuscles: (input.optionalMuscles || []).filter(m => optionalMusclesForGender(input.gender).includes(m)),
     goal: input.goal === 'specialization' ? 'specialization' : 'balanced',
   };
   if (profile.goal === 'specialization' && !profile.priorities.length) return state;
@@ -65,7 +65,7 @@ export function scienceActions(set) {
         if (fresh.targets[m] == null) continue;
         landmarks[m] = {...landmarks[m], mvEstimate:fresh.landmarks[m].mvEstimate, mevEstimate:fresh.landmarks[m].mevEstimate,
           referenceMav:fresh.landmarks[m].referenceMav, mavTarget:fresh.landmarks[m].mavTarget, mrvEstimate:fresh.landmarks[m].mrvEstimate};
-        const recovering = p.currentWeek >= 5 || p.pauses?.[m] || p.recommendations.some(r=>r.status==='accepted' && ['recovery','deload'].includes(r.type) && r.appliedWeek===p.currentWeek && (r.choice==='reduce-all' || r.muscles.includes(m)));
+        const recovering = p.currentWeek >= (p.plannedWeeks || 5) || p.pauses?.[m] || p.recommendations.some(r=>r.status==='accepted' && ['recovery','deload'].includes(r.type) && r.appliedWeek===p.currentWeek && (r.choice==='reduce-all' || r.muscles.includes(m)));
         const manual = p.decisions[m] === 'Obiettivo impostato da te.';
         const gained = Math.max(0, p.targets[m] - (p.initialTargets?.[m] ?? p.targets[m]));
         if (!recovering && !manual && p.roles[m] !== 'off') {
@@ -78,7 +78,7 @@ export function scienceActions(set) {
         }
         ceilings[m] = Math.max(targets[m], manual ? p.ceilings[m] : fresh.ceilings[m]);
       }
-      if (profile.goal === 'balanced') Object.assign(targets, fitBalancedTargets(targets, scienceSessionBudget(profile, p)));
+      if (profile.goal === 'balanced') Object.assign(targets, fitBalancedTargets(targets, scienceSessionBudget(profile, p), undefined, profile.gender));
       const total = Object.values(targets).reduce((a,n)=>a+n,0);
       const minutes = (profile.daysPerWeek || 4) * (profile.minutesPerSession || 60);
       const timeWarning = fresh.timeRestricted ? fresh.timeWarning : total * 4 > minutes ? tr('Stima: ~{needed} min/settimana, ne hai indicati {available}. I target sono conservati: valuta più tempo o priorità diverse.', { needed: total * 4, available: minutes }) : null;
@@ -94,11 +94,11 @@ export function scienceActions(set) {
       if (science?.profile?.goal !== 'balanced' || !p || !['active', 'pending'].includes(p.status) || p.balancedVolumeVersion === BALANCED_VOLUME_VERSION || hasLegacyScience(state.scienceReport, science)) return state;
       const fresh = createScienceProgram({ ...science.profile, roles: p.roles, startDate: p.startDate }, state.history, database(state), science, state.scienceReport, now).program;
       const desired = Object.fromEntries(Object.keys(p.targets).map(m => {
-        const recovery = p.currentWeek >= 5 || p.pauses?.[m] || p.recommendations.some(r => r.status === 'accepted' && ['recovery', 'deload'].includes(r.type) && r.appliedWeek === p.currentWeek && (r.choice === 'reduce-all' || r.muscles.includes(m)));
+        const recovery = p.currentWeek >= (p.plannedWeeks || 5) || p.pauses?.[m] || p.recommendations.some(r => r.status === 'accepted' && ['recovery', 'deload'].includes(r.type) && r.appliedWeek === p.currentWeek && (r.choice === 'reduce-all' || r.muscles.includes(m)));
         const manual = p.decisions[m] === 'Obiettivo impostato da te.';
         return [m, recovery || manual ? p.targets[m] : (fresh.targets[m] ?? p.targets[m]) + Math.max(0, p.targets[m] - (p.initialTargets?.[m] ?? p.targets[m]))];
       }));
-      const targets = fitBalancedTargets(desired, scienceSessionBudget(science.profile, p));
+      const targets = fitBalancedTargets(desired, scienceSessionBudget(science.profile, p), undefined, science.profile.gender);
       return { scienceState: { ...science, program: { ...p, targets, initialTargets: fresh.initialTargets,
         balancedVolumeVersion: BALANCED_VOLUME_VERSION,
         decisions: { ...p.decisions, ...Object.fromEntries(Object.keys(targets).map(m => [m, 'Base del percorso completo adattata al MAV basso e al limite di 20 serie per seduta.'])) },
@@ -131,6 +131,29 @@ export function scienceActions(set) {
         decisions:{...p.decisions,Glutei:'Esclusi dai target per il profilo uomo. Le serie restano nello storico.'},
         recommendations:p.recommendations.map(r=>r.status==='pending' && r.type==='redistribution' ? {...r,status:'superseded'} : r),
       }}};
+    }),
+    adoptFemaleSciencePolicy: (now = Date.now()) => set(state => {
+      const science = state.scienceState, p = science?.program;
+      if (science?.profile?.gender !== 'female' || !p || !['active', 'pending'].includes(p.status) || p.femaleScienceVersion === FEMALE_SCIENCE_VERSION || hasLegacyScience(state.scienceReport, science)) return state;
+      const fresh = createScienceProgram({ ...science.profile, startDate: p.startDate }, state.history, database(state), science, state.scienceReport, now).program;
+      const targets = {}, initialTargets = {}, landmarks = {}, ceilings = {}, roles = {}, decisions = { ...p.decisions };
+      for (const m of Object.keys(fresh.targets)) {
+        const manual = p.decisions?.[m] === 'Obiettivo impostato da te.';
+        const recovering = p.currentWeek >= (p.plannedWeeks || 5) || p.pauses?.[m] || p.recommendations.some(r => r.status === 'accepted' && ['recovery', 'deload'].includes(r.type) && r.appliedWeek === p.currentWeek && (r.choice === 'reduce-all' || r.muscles.includes(m)));
+        const gained = Object.hasOwn(p.targets, m) ? Math.max(0, p.targets[m] - (p.initialTargets?.[m] ?? p.targets[m])) : 0;
+        landmarks[m] = { ...(p.landmarks?.[m] ? structuredClone(p.landmarks[m]) : {}), ...fresh.landmarks[m] };
+        targets[m] = (manual || recovering) && Object.hasOwn(p.targets, m) ? p.targets[m] : fresh.targets[m] + gained;
+        initialTargets[m] = fresh.initialTargets[m];
+        roles[m] = p.roles?.[m] === 'off' ? 'off' : fresh.roles[m];
+        ceilings[m] = Math.max(targets[m], manual && p.ceilings?.[m] != null ? p.ceilings[m] : fresh.ceilings[m]);
+        if (!manual && !recovering) decisions[m] = 'Volumi e recupero adattati al modello scientifico femminile (RP / glutei e gambe prioritari).';
+      }
+      if (science.profile.goal === 'balanced') Object.assign(targets, fitBalancedTargets(targets, scienceSessionBudget(science.profile, p), undefined, 'female'));
+      return { scienceState: { ...science, program: { ...p, targets, initialTargets, landmarks, ceilings, roles, decisions,
+        plannedWeeks: fresh.plannedWeeks,
+        femaleScienceVersion: FEMALE_SCIENCE_VERSION,
+        recommendations: p.recommendations.map(r => r.status === 'pending' && r.type === 'redistribution' ? { ...r, status: 'superseded' } : r),
+      } } };
     }),
     startScienceV3: (input, now = Date.now()) => set(state => startProgram(state, input, now)),
     restartScienceV3: (input, now = Date.now()) => set(state => startProgram(state, input, now, true)),
@@ -217,7 +240,7 @@ export function scienceActions(set) {
       // Refit from the targets before any session cut, so more sessions give
       // back the sets removed when fewer sessions were chosen.
       const base = balanced ? scienceSessionBaseTargets(p) : p.targets;
-      const targets = balanced ? fitBalancedTargets(base, scienceSessionBudget(science.profile, { ...p, sessionPlans })) : p.targets;
+      const targets = balanced ? fitBalancedTargets(base, scienceSessionBudget(science.profile, { ...p, sessionPlans }), undefined, science.profile.gender) : p.targets;
       const decisions = { ...p.decisions, ...Object.fromEntries(Object.keys(targets).filter(m => targets[m] !== p.targets[m]).map(m => [m, targets[m] < p.targets[m] ? 'Obiettivo adattato alle sedute disponibili: massimo 20 serie per seduta.' : 'Obiettivo ripristinato con più sedute disponibili.'])) };
       return { scienceState: { ...science, program: { ...p, sessionPlans, targets, decisions,
         ...(balanced ? { sessionBase: { week: p.currentWeek, targets: base, fitted: { ...targets } } } : {}),

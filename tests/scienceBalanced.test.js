@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EXERCISES_DB } from '../src/data/exercises';
 import { SCIENCE_VOLUME_REFERENCES } from '../src/utils/scienceReferences';
-import { balancedStartingTargets, fitBalancedTargets, scienceSessionBudget } from '../src/utils/scienceBalanced';
+import { balancedStartingTargets, fitBalancedTargets, scienceSessionBudget, scienceSessionSetLimit } from '../src/utils/scienceBalanced';
 import { createScienceProgram, closeScienceWeek, emptyScienceState, scienceWeekRange } from '../src/utils/scienceV3';
 import { allocateScienceGrowth } from '../src/utils/scienceAllocation';
 import { scienceWeekPreview, scienceSessionGuidance } from '../src/utils/sciencePlanning';
@@ -29,11 +29,11 @@ describe('full-body starting volume', () => {
     for (const m of ['Polpacci', 'Femorali']) expect(science.program.targets[m]).toBeLessThan(SCIENCE_VOLUME_REFERENCES[m].mev);
     expect(science.program.targets.Addome).toBeGreaterThan(0);
   });
-  it('never exceeds twenty per session across schedules, optional districts and genders', () => {
+  it('never exceeds the gender session cap across schedules, optional districts and genders', () => {
     for (let daysPerWeek = 1; daysPerWeek <= 7; daysPerWeek++) {
       for (const gender of ['male', 'female', 'unspecified']) {
         const science = make({ daysPerWeek, gender, optionalMuscles: ['Collo', 'Avambracci'] });
-        expect(total(science.program.targets)).toBeLessThanOrEqual(20 * daysPerWeek);
+        expect(total(science.program.targets)).toBeLessThanOrEqual(scienceSessionSetLimit({ gender }) * daysPerWeek);
         Object.values(science.program.targets).forEach(value => { expect(value).toBeGreaterThan(0); expect(Number.isInteger(value)).toBe(true); });
       }
     }

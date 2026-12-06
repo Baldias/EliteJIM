@@ -858,13 +858,13 @@
   justify-content: center;
   gap: 7px;
   background-color: var(--primary-color);
-  background: linear-gradient(135deg, #0096c7 0%, #007ea7 100%);
-  border: 1px solid rgba(0, 184, 212, 0.4);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--c-primary) 0%, var(--c-primary-deep) 100%);
+  border: 1px solid rgba(var(--c-primary-rgb), 0.4);
+  color: var(--c-bg);
   font-weight: 800;
   font-size: 0.88rem;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 126, 167, 0.45);
+  box-shadow: 0 4px 14px rgba(var(--c-primary-rgb), 0.45);
   transition: all 0.2s ease;
 }
 
@@ -906,8 +906,8 @@
 
 /* Settings Guide Box (Consistent Mini Tutorial) */
 .settings-guide-box {
-  background: rgba(0, 229, 255, 0.04);
-  border: 1px solid rgba(0, 229, 255, 0.14);
+  background: rgba(var(--c-primary-rgb), 0.04);
+  border: 1px solid rgba(var(--c-primary-rgb), 0.14);
   border-radius: 14px;
   padding: 12px 14px;
 }
@@ -915,7 +915,7 @@
 .settings-guide-title {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #00e5ff;
+  color: var(--c-primary);
   margin: 0 0 4px;
   display: flex;
   align-items: center;

@@ -3,8 +3,9 @@ import { ArrowLeft, Check, Flame, Layers, Sparkles } from 'lucide-react';
 import { Sheet } from '../pages/monitoring/Sheet';
 import { useStore } from '../store/useStore';
 import { getAllExercises } from '../data/exercises';
+import { getRecommendedExercisesForMuscle } from '../data/scienceExercises';
 import {
-  SPLITS_BY_DAYS,
+  getSplitsForDays,
   buildSplitTemplates,
   muscleExerciseBounds,
   rankExercisesForMuscle,
@@ -28,11 +29,12 @@ export function SplitBuilderModal({ isOpen, onClose }) {
 
   const gender = resolveUserGender({ scienceState, scienceReport, nutritionGoals });
   const scienceActive = scienceState?.program?.status === 'active';
-  const defaultDays = Math.min(6, Math.max(2, Number(scienceState?.profile?.daysPerWeek) || 5));
+  const scienceActiveMuscles = scienceActive ? Object.keys(scienceState.program.targets || {}) : null;
+  const defaultDays = Math.min(6, Math.max(2, Number(scienceState?.profile?.daysPerWeek) || (gender === 'female' ? 4 : 5)));
 
   const [step, setStep] = useState(1);
   const [days, setDays] = useState(defaultDays);
-  const [splitId, setSplitId] = useState(() => SPLITS_BY_DAYS[defaultDays]?.[0]?.id || 'ppl-ul-5');
+  const [splitId, setSplitId] = useState(() => getSplitsForDays(defaultDays, gender)[0]?.id || '');
   const [scienceSync, setScienceSync] = useState(scienceActive);
   const [selectedByMuscle, setSelectedByMuscle] = useState({});
 
@@ -41,21 +43,21 @@ export function SplitBuilderModal({ isOpen, onClose }) {
     [customExercises, exerciseOverrides]
   );
 
-  const availableSplits = SPLITS_BY_DAYS[days] || SPLITS_BY_DAYS[5];
+  const availableSplits = useMemo(() => getSplitsForDays(days, gender), [days, gender]);
   const selectedSplit = availableSplits.find(s => s.id === splitId) || availableSplits[0];
 
   const activeMuscles = useMemo(
-    () => splitMusclesForSplit(selectedSplit, gender),
-    [selectedSplit, gender]
+    () => splitMusclesForSplit(selectedSplit, gender, scienceActiveMuscles),
+    [selectedSplit, gender, scienceActiveMuscles]
   );
 
   const rankedByMuscle = useMemo(() => {
     const map = {};
     for (const m of activeMuscles) {
-      map[m] = rankExercisesForMuscle(m, allExercises, history);
+      map[m] = rankExercisesForMuscle(m, allExercises, history, { gender });
     }
     return map;
-  }, [activeMuscles, allExercises, history]);
+  }, [activeMuscles, allExercises, history, gender]);
 
   const splitDaysByMuscle = useMemo(() => {
     const map = {};
@@ -69,14 +71,14 @@ export function SplitBuilderModal({ isOpen, onClose }) {
 
   const handleSelectDays = (d) => {
     setDays(d);
-    const list = SPLITS_BY_DAYS[d] || [];
+    const list = getSplitsForDays(d, gender);
     if (!list.some(s => s.id === splitId)) {
       setSplitId(list[0]?.id || '');
     }
   };
 
   const toggleExercise = (muscle, name) => {
-    const { max } = muscleExerciseBounds(muscle);
+    const { max } = muscleExerciseBounds(muscle, gender);
     setSelectedByMuscle(prev => {
       const current = prev[muscle] || [];
       if (current.includes(name)) {
@@ -87,17 +89,20 @@ export function SplitBuilderModal({ isOpen, onClose }) {
     });
   };
 
-  const autoFillFrequent = () => {
+  const autoFillScience = () => {
     setSelectedByMuscle(prev => {
       const next = { ...prev };
       for (const m of activeMuscles) {
-        const { min } = muscleExerciseBounds(m);
+        const { min, max } = muscleExerciseBounds(m, gender);
+        const targetCount = gender === 'female' && m === 'Glutei'
+          ? Math.min(max, Math.max(3, (splitDaysByMuscle[m]?.length || 2) + 1))
+          : Math.max(min, m === 'Addome' || m === 'Adduttori' ? 1 : min);
         const current = [...(next[m] || [])];
-        if (current.length >= min) continue;
-        const candidates = rankedByMuscle[m] || [];
-        for (const ex of candidates) {
-          if (current.length >= min) break;
-          if (!current.includes(ex.name)) current.push(ex.name);
+        if (current.length >= targetCount) continue;
+        const recommended = getRecommendedExercisesForMuscle(m, allExercises, { gender, count: targetCount });
+        for (const name of recommended) {
+          if (current.length >= targetCount) break;
+          if (!current.includes(name)) current.push(name);
         }
         next[m] = current;
       }
@@ -106,7 +111,7 @@ export function SplitBuilderModal({ isOpen, onClose }) {
   };
 
   const readyCount = activeMuscles.filter(m => {
-    const { min, max } = muscleExerciseBounds(m);
+    const { min, max } = muscleExerciseBounds(m, gender);
     const n = (selectedByMuscle[m] || []).length;
     return n >= min && n <= max;
   }).length;
@@ -122,6 +127,7 @@ export function SplitBuilderModal({ isOpen, onClose }) {
       selectedByMuscle: filteredSelection,
       allExercises,
       scienceSync,
+      gender,
     });
     createSplitTemplates(built, { archiveExisting: true });
     onClose();
@@ -189,7 +195,9 @@ export function SplitBuilderModal({ isOpen, onClose }) {
           </section>
 
           <section className="sp-block">
-            <h3 className="sp-label">{tr('Split consigliate')}</h3>
+            <h3 className="sp-label">
+              {gender === 'female' ? tr('Split consigliate · Focus Femminile') : tr('Split consigliate')}
+            </h3>
             <div className="sp-splits">
               {availableSplits.map(s => {
                 const active = selectedSplit.id === s.id;
@@ -247,10 +255,14 @@ export function SplitBuilderModal({ isOpen, onClose }) {
             <div className="sp-progress-row">
               <div className="sp-progress-info">
                 <strong>{tr('{ready} di {total} gruppi pronti', { ready: readyCount, total: activeMuscles.length })}</strong>
-                <span>{tr('Da 2 a 4 esercizi · min 1 Polpacci · Addome opzionale')}</span>
+                <span>
+                  {gender === 'female'
+                    ? tr('Glutei 2–5 esercizi · Badge S+/S secondo Jeff Nippard & studi')
+                    : tr('Da 2 a 4 esercizi · Badge S+/S secondo Jeff Nippard & studi')}
+                </span>
               </div>
-              <button type="button" className="sp-auto-btn" onClick={autoFillFrequent}>
-                <Sparkles size={13} /> {tr('Auto-compila')}
+              <button type="button" className="sp-auto-btn" onClick={autoFillScience}>
+                <Sparkles size={13} /> {tr('Top Scienza')}
               </button>
             </div>
             <div className="sp-progress-track">
@@ -262,11 +274,13 @@ export function SplitBuilderModal({ isOpen, onClose }) {
             {activeMuscles.map(muscle => {
               const list = rankedByMuscle[muscle] || [];
               const chosen = selectedByMuscle[muscle] || [];
-              const { min, max } = muscleExerciseBounds(muscle);
+              const { min, max } = muscleExerciseBounds(muscle, gender);
               const isValid = chosen.length >= min && chosen.length <= max;
               const showDone = isValid && chosen.length > 0;
               const atMax = chosen.length >= max;
               const daysLabel = (splitDaysByMuscle[muscle] || []).join(' · ');
+              const topCue = list.find(e => chosen.includes(e.name) && e.scienceCue)?.scienceCue
+                || list.find(e => e.scienceTier === 'S+' || e.scienceTier === 'S')?.scienceCue;
 
               return (
                 <section key={muscle} className={`sp-muscle ${showDone ? 'is-valid' : ''}`}>
@@ -283,6 +297,8 @@ export function SplitBuilderModal({ isOpen, onClose }) {
                     </span>
                   </header>
 
+                  {topCue && <p className="sp-science-cue">{tr(topCue)}</p>}
+
                   <div className="sp-ex-grid">
                     {list.map(ex => {
                       const pickedIdx = chosen.indexOf(ex.name);
@@ -293,9 +309,15 @@ export function SplitBuilderModal({ isOpen, onClose }) {
                           type="button"
                           aria-pressed={isPicked}
                           disabled={!isPicked && atMax}
-                          className={`sp-ex-chip ${isPicked ? 'is-picked' : ''} ${ex.isFrequent ? 'is-frequent' : ''}`}
+                          title={ex.scienceCue ? tr(ex.scienceCue) : undefined}
+                          className={`sp-ex-chip ${isPicked ? 'is-picked' : ''} ${ex.isFrequent ? 'is-frequent' : ''} ${ex.scienceTier === 'S+' ? 'is-splus' : ''}`}
                           onClick={() => toggleExercise(muscle, ex.name)}
                         >
+                          {ex.scienceTier && (
+                            <span className={`sp-ex-tier tier-${ex.scienceTier.toLowerCase().replace('+', 'plus')}`}>
+                              {ex.scienceTier}
+                            </span>
+                          )}
                           {ex.isFrequent && (
                             <span className="sp-ex-freq" title={tr('Fatto spesso')}>
                               <Flame size={11} fill="currentColor" />

@@ -238,7 +238,7 @@
 }
 
 .btn-primary.btn-primary {
-  background: linear-gradient(135deg, var(--primary-color), #00A6E0);
+  background: linear-gradient(135deg, var(--primary-color), var(--c-primary));
   box-shadow: 0 4px 15px rgba(var(--primary-color-rgb), 0.3);
 }
 

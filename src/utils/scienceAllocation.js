@@ -1,6 +1,10 @@
 import { allocateBalancedGrowth } from './scienceBalanced';
 const total = targets => Object.values(targets).reduce((sum, n) => sum + n, 0);
-export const scienceWeeklyGrowthBudget = program => Math.max(1, Math.floor(total(program.initialTargets || program.targets) * 0.1));
+export const scienceWeeklyGrowthBudget = (program, profile = null) => {
+  const base = total(program.initialTargets || program.targets);
+  if (profile?.gender === 'female') return Math.max(5, Math.round(base * 0.14));
+  return Math.max(1, Math.floor(base * 0.1));
+};
 
 // Product scheduling rule: hold the non-priority growth base in weeks 1–2;
 // in weeks 3–4 transfer only what priorities can use, within staged floors.
@@ -13,7 +17,7 @@ export function allocateScienceGrowth(program, profile, candidates, increments, 
   const specialized = profile.goal === 'specialization' && priorities.length > 0;
   const names = [...candidates].filter(m => !specialized || priorities.includes(m))
     .sort((a, b) => Number(priorities.includes(b)) - Number(priorities.includes(a)) || (targets[a] / (program.landmarks[a]?.mavTarget || program.ceilings[a])) - (targets[b] / (program.landmarks[b]?.mavTarget || program.ceilings[b])) || a.localeCompare(b));
-  let budget = scienceWeeklyGrowthBudget(program);
+  let budget = scienceWeeklyGrowthBudget(program, profile);
   const reductions = {};
   const increases = {};
   for (const muscle of names) {
@@ -21,9 +25,10 @@ export function allocateScienceGrowth(program, profile, candidates, increments, 
     const extra = Math.min(desired, budget);
     budget -= extra;
     let transferred = 0;
-    if (specialized && nextWeek >= 3 && nextWeek <= 4) {
+    const accWeeks = Math.max(1, (program.plannedWeeks || 5) - 1);
+    if (specialized && nextWeek >= accWeeks - 1 && nextWeek <= accWeeks) {
       const donors = Object.keys(targets).filter(m => !priorities.includes(m) && roles[m] !== 'off' && roles[m] !== 'maintenance' && !program.pauses?.[m]);
-      const floor = m => Math.max(program.landmarks[m].mevEstimate ?? 0, program.landmarks[m].mvEstimate, Math.ceil((program.initialTargets?.[m] ?? targets[m]) * (nextWeek === 3 ? 0.75 : 0.5)));
+      const floor = m => Math.max(program.landmarks[m].mevEstimate ?? 0, program.landmarks[m].mvEstimate, Math.ceil((program.initialTargets?.[m] ?? targets[m]) * (nextWeek === accWeeks - 1 ? 0.75 : 0.5)));
       while (transferred < desired - extra) {
         const donor = donors.filter(m => targets[m] > floor(m)).sort((a, b) => (targets[b] - floor(b)) - (targets[a] - floor(a)) || a.localeCompare(b))[0];
         if (!donor) break;

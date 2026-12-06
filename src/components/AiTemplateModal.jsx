@@ -661,7 +661,7 @@ export function AiTemplateModal({ isOpen, onClose, initialTab = 'prompt' }) {
                           <div key={i} className="ai-validated-card">
                             <div className="ai-validated-card-header">
                               <div className="ai-validated-name">
-                                <Dumbbell size={14} color="#00e5ff" />
+                                <Dumbbell size={14} color="var(--c-primary)" />
                                 <span>{tpl.name}</span>
                               </div>
                               <span className="ai-validated-badge">{tpl.exercises.length} {tr('es.')}</span>
