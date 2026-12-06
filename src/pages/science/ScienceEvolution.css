@@ -34,7 +34,7 @@
 .science-release-formula b { color:var(--c-text-muted); font-size:12px; }
 .science-release-disclaimer { display:block; color:var(--c-text-muted); font-size:11px; line-height:1.5; }
 .science-release-dialog footer { display:flex; flex-direction:column; gap:5px; margin-top:28px; }
-.science-release-primary { display:flex; justify-content:center; align-items:center; gap:10px; width:100%; padding:16px 12px; border-radius:14px; border:1px solid rgba(var(--c-primary-rgb),.7); border-bottom:4px solid rgba(0,0,0,.28); background:var(--c-primary); color:#00151e; font:inherit; font-weight:800; font-size:13px; cursor:pointer; transition:transform .2s; }
+.science-release-primary { display:flex; justify-content:center; align-items:center; gap:10px; width:100%; padding:16px 12px; border-radius:14px; border:1px solid rgba(var(--c-primary-rgb),.7); border-bottom:4px solid rgba(0,0,0,.28); background:var(--c-primary); color:var(--c-bg, #00151e); font:inherit; font-weight:800; font-size:13px; cursor:pointer; transition:transform .2s; }
 .science-release-primary:active { transform:translateY(2px); }
 .science-release-secondary { display:flex; justify-content:center; }
 .science-release-secondary button { font-size:11px; }

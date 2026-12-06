@@ -1,4 +1,4 @@
-/* Minimal brand refresh: black foundation, existing blue for interaction,
+/* Minimal brand refresh: black foundation, user-chosen accent (--science-glow-rgb) for interaction,
    yellow for a few highlights. Semantic status/landmark colors stay intact.
    Loaded after page styles so the treatment is consistent across routes. */
 :root[data-theme="science-v3"] {
@@ -9,6 +9,9 @@
   --c-text: #F5F5F5;
   --c-text-muted: #969696;
   --c-text-dim: #757575;
+  --c-primary-rgb: var(--science-glow-rgb, 230, 207, 0);
+  --c-primary: rgb(var(--c-primary-rgb));
+  --c-primary-deep: color-mix(in srgb, var(--c-primary) 72%, #000000);
   --c-accent: var(--c-xp);
   --c-accent-rgb: 255, 214, 10;
   --c-streak: var(--c-xp);

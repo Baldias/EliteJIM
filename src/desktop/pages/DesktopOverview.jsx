@@ -7,6 +7,7 @@ import { getAllExercises } from '../../data/exercises';
 import { computeOverloadStats } from '../../utils/overload';
 import { calculateWeeklyStreak, getRankByXp } from '../../utils/gamification';
 import { computeMuscleFatigue } from '../../utils/muscleFatigue';
+import { resolveUserGender } from '../../utils/splits';
 import { resolveBodyweight } from '../../utils/oneRepMax';
 import { useDesktopSync } from '../sync/syncState';
 import { useDesktopAccent, useDesktopState } from '../useDesktopState';
@@ -36,7 +37,8 @@ export default function DesktopOverview() {
   const diagnostics = useMemo(() => runAthleteDiagnostics(state, { now }), [state, now]);
   const forecasts = useMemo(() => buildMonthlyForecastMatrix(state, { windowDays: 90, now }), [state, now]);
   const acwrData = useMemo(() => computeAcwrAndMonotony(state.history, { now, weeks: 12 }), [state.history, now]);
-  const fatigue = useMemo(() => computeMuscleFatigue(state.history, db, now), [state.history, db, now]);
+  const gender = resolveUserGender(state);
+  const fatigue = useMemo(() => computeMuscleFatigue(state.history, db, now, { gender }), [state.history, db, now, gender]);
   const deload = useMemo(
     () => computeDeloadReadinessIndex(state, { acwrData, fatigue, diagnostics, now }),
     [acwrData, diagnostics, fatigue, now, state],

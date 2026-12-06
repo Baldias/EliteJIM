@@ -104,7 +104,7 @@ describe('common growth floor and experience-specific accumulation references',(
     const male=createScienceProgram({...profile,gender:'male',goal:'specialization',priorities:['Petto','Glutei']},history,db,emptyScienceState(),null,start);
     expect(male.program.targets).not.toHaveProperty('Glutei');
     expect(male.profile.priorities).toEqual(['Petto']);
-    expect(createScienceProgram({...profile,gender:'female'},[],db,emptyScienceState(),null,start).program.targets.Glutei).toBe(4);
+    expect(createScienceProgram({...profile,gender:'female'},[],db,emptyScienceState(),null,start).program.targets.Glutei).toBe(10);
     const old=createScienceProgram({...profile,gender:'male'},history,db,emptyScienceState(),null,start);
     old.program.targets.Glutei=8;old.program.weeks=[{week:1,targets:{Glutei:8}}];
     useStore.setState({scienceState:old});const before=protectedData(useStore.getState());

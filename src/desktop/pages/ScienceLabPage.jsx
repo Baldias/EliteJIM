@@ -23,6 +23,7 @@ import {
 import { getAllExercises } from '../../data/exercises';
 import { resolveBodyweight } from '../../utils/oneRepMax';
 import { computeMuscleFatigue } from '../../utils/muscleFatigue';
+import { resolveUserGender } from '../../utils/splits';
 import { SCIENCE_MUSCLES } from '../../utils/scienceV3';
 import { useDesktopAccent, useDesktopState } from '../useDesktopState';
 import { runAthleteDiagnostics } from '../analytics/diagnostics';
@@ -64,7 +65,8 @@ export default function ScienceLabPage() {
   const bw = useMemo(() => resolveBodyweight(state), [state]);
 
   const acwrData = useMemo(() => computeAcwrAndMonotony(state.history, { now, weeks: 12 }), [now, state.history]);
-  const fatigue = useMemo(() => computeMuscleFatigue(state.history, db, now), [db, now, state.history]);
+  const gender = resolveUserGender(state);
+  const fatigue = useMemo(() => computeMuscleFatigue(state.history, db, now, { gender }), [db, gender, now, state.history]);
   const diagnostics = useMemo(() => runAthleteDiagnostics(state, { now }), [now, state]);
   const deload = useMemo(
     () => computeDeloadReadinessIndex(state, { acwrData, fatigue, diagnostics, now }),

@@ -1,4 +1,5 @@
 import { EXERCISES_DB, getAllExercises, normalizeName } from '../data/exercises';
+import { getScienceExerciseMeta, scienceTierRank } from '../data/scienceExercises';
 import { getMondayTimestamp } from './gamification';
 import {
   SCIENCE_STARTING_DOSES,
@@ -16,6 +17,7 @@ export const SPLIT_MUSCLES = [
   'Quadricipiti',
   'Femorali',
   'Glutei',
+  'Adduttori',
   'Bicipiti',
   'Tricipiti',
   'Polpacci',
@@ -29,6 +31,7 @@ export const MUSCLE_SIZE_ORDER = [
   'Petto',
   'Femorali',
   'Glutei',
+  'Adduttori',
   'Spalle',
   'Tricipiti',
   'Bicipiti',
@@ -36,24 +39,41 @@ export const MUSCLE_SIZE_ORDER = [
   'Addome',
 ];
 
-const muscleSizeRank = (muscle) => {
-  const idx = MUSCLE_SIZE_ORDER.indexOf(muscle);
-  return idx === -1 ? MUSCLE_SIZE_ORDER.length : idx;
+// Smart Sequencing femminile (RP): Glutei sempre per primi prima dei Quadricipiti
+export const FEMALE_MUSCLE_SIZE_ORDER = [
+  'Glutei',
+  'Quadricipiti',
+  'Femorali',
+  'Adduttori',
+  'Dorso',
+  'Spalle',
+  'Petto',
+  'Tricipiti',
+  'Bicipiti',
+  'Polpacci',
+  'Addome',
+];
+
+const muscleSizeRank = (muscle, gender = 'unspecified') => {
+  const order = gender === 'female' ? FEMALE_MUSCLE_SIZE_ORDER : MUSCLE_SIZE_ORDER;
+  const idx = order.indexOf(muscle);
+  return idx === -1 ? order.length : idx;
 };
 
 const ISOLATION_IDS = new Set([
   'c3', 'c7', 'c11', 'c12',
   'b6', 'b8', 'b11', 'b12', 'b13',
-  'l4', 'l5', 'l14', 'l15', 'l17', 'l20',
+  'l4', 'l5', 'l14', 'l15', 'l17', 'l20', 'hm1', 'hm2',
   's3', 's4', 's5', 's7', 's10', 's11',
-  'bi5', 'bi6', 'bi8', 'bi10',
+  'bi5', 'bi6', 'bi8', 'bi10', 'bi11',
   'tr1', 'tr2', 'tr3', 'tr4', 'tr6', 'tr7', 'tr10',
 ]);
 
 const COMPOUND_IDS = new Set([
   'c1', 'c2', 'c4', 'c5', 'c6', 'c8', 'c9', 'c10', 'c13', 'c14',
-  'b1', 'b2', 'b3', 'b4', 'b5', 'b7', 'b9', 'b10', 'b14', 'b15', 'b16',
+  'b1', 'b2', 'b3', 'b4', 'b5', 'b7', 'b9', 'b10', 'b14', 'b15', 'b16', 'bk1',
   'l1', 'l2', 'l3', 'l6', 'l7', 'l10', 'l11', 'l12', 'l13', 'l16', 'l18', 'l19',
+  'gl1', 'gl2', 'gl3', 'gl4', 'gl5', 'gl6', 'q1',
   's1', 's2', 's6', 's8', 's9', 's12', 's13', 's14', 's15', 's16',
   'tr5', 'tr8', 'tr9',
 ]);
@@ -78,10 +98,15 @@ function sortExercisesCompoundFirst(names, allExercises) {
   return [...names].sort((a, b) => exerciseCompoundRank(a, allExercises) - exerciseCompoundRank(b, allExercises));
 }
 
-// Limiti di selezione per gruppo muscolare:
-// Polpacci consentono anche 1 solo esercizio; Glutei e Addome opzionali (anche 0).
-export function muscleExerciseBounds(muscle) {
-  if (muscle === 'Glutei' || muscle === 'Addome') return { min: 0, max: 4 };
+// Limiti di selezione per gruppo muscolare (adattati al profilo fisiologico).
+export function muscleExerciseBounds(muscle, gender = 'unspecified') {
+  if (gender === 'female') {
+    if (muscle === 'Glutei') return { min: 2, max: 5 };
+    if (['Quadricipiti', 'Femorali', 'Dorso'].includes(muscle)) return { min: 2, max: 4 };
+    if (muscle === 'Spalle') return { min: 1, max: 3 };
+    return { min: 0, max: 3 };
+  }
+  if (muscle === 'Glutei' || muscle === 'Addome' || muscle === 'Adduttori') return { min: 0, max: 4 };
   if (muscle === 'Polpacci') return { min: 1, max: 4 };
   return { min: 2, max: 4 };
 }
@@ -95,10 +120,14 @@ export function resolveUserGender(state) {
   );
 }
 
-export function splitMusclesForSplit(split, gender = 'unspecified') {
+export function splitMusclesForSplit(split, gender = 'unspecified', activeMuscles = null) {
   if (!split?.days?.length) return [];
-  return SPLIT_MUSCLES.filter(m =>
-    split.days.some(d => d.muscles.includes(m)) && !(gender === 'male' && m === 'Glutei')
+  const activeSet = Array.isArray(activeMuscles) && activeMuscles.length > 0 ? new Set(activeMuscles) : null;
+  const order = gender === 'female' ? FEMALE_MUSCLE_SIZE_ORDER : SPLIT_MUSCLES;
+  return order.filter(m =>
+    split.days.some(d => d.muscles.includes(m)) &&
+    !(gender === 'male' && m === 'Glutei') &&
+    (!activeSet || activeSet.has(m))
   );
 }
 
@@ -235,8 +264,129 @@ export const SPLITS_BY_DAYS = {
   ],
 };
 
+// Split dedicate al pubblico femminile (RP Female Physique / Contreras Glute Lab):
+// alta frequenza su Glutei e Gambe (2-3×/sett), Dorso e Deltoidi per clessidra,
+// zero volume superfluo su Petto/Braccia salvo opt-in esplicito.
+export const FEMALE_SPLITS_BY_DAYS = {
+  2: [
+    {
+      id: 'f-lower-full-2',
+      name: 'Lower Glute A / Lower + Upper B',
+      subtitle: '2× Glutei & Gambe · richiamo Dorso & Spalle',
+      days: [
+        { name: 'Lower A · Glutei & Femorali', muscles: ['Glutei', 'Femorali', 'Quadricipiti', 'Adduttori', 'Addome'] },
+        { name: 'Lower B + Upper Sculpt', muscles: ['Glutei', 'Quadricipiti', 'Dorso', 'Spalle', 'Polpacci'] },
+      ],
+    },
+    {
+      id: 'f-fb-2',
+      name: 'Full Body Clessidra A / B',
+      subtitle: 'Glutei, Gambe e Schiena ad ogni seduta',
+      days: [
+        { name: 'Full Body A', muscles: ['Glutei', 'Quadricipiti', 'Femorali', 'Dorso', 'Spalle', 'Addome'] },
+        { name: 'Full Body B', muscles: ['Glutei', 'Femorali', 'Quadricipiti', 'Dorso', 'Spalle', 'Polpacci'] },
+      ],
+    },
+  ],
+  3: [
+    {
+      id: 'f-lul-3',
+      name: 'Lower A / Upper Sculpt / Lower B',
+      subtitle: 'Consigliata · 2× Glutei & Gambe + 1× Schiena & Deltoidi',
+      days: [
+        { name: 'Lower A · Glutei & Femorali', muscles: ['Glutei', 'Femorali', 'Adduttori', 'Addome'] },
+        { name: 'Upper · Schiena & Spalle', muscles: ['Dorso', 'Spalle', 'Bicipiti', 'Tricipiti', 'Petto'] },
+        { name: 'Lower B · Glutei & Quadricipiti', muscles: ['Glutei', 'Quadricipiti', 'Femorali', 'Polpacci', 'Addome'] },
+      ],
+    },
+    {
+      id: 'f-glutes3-3',
+      name: 'Glutei & Gambe 3× (Lower-Biased)',
+      subtitle: '3× frequenza glutei a settimana + richiami schiena',
+      days: [
+        { name: 'Glutei & Quad + Dorso', muscles: ['Glutei', 'Quadricipiti', 'Dorso', 'Addome'] },
+        { name: 'Glutei & Femorali + Spalle', muscles: ['Glutei', 'Femorali', 'Adduttori', 'Spalle'] },
+        { name: 'Glutei Pump & Gambe + Dorso', muscles: ['Glutei', 'Quadricipiti', 'Femorali', 'Dorso', 'Polpacci'] },
+      ],
+    },
+  ],
+  4: [
+    {
+      id: 'f-3l1u-4',
+      name: '3× Lower + 1× Upper (Glute & Leg Focus)',
+      subtitle: 'Consigliata · 3 sedute Glutei & Gambe + 1 seduta Schiena & Spalle',
+      days: [
+        { name: 'Lower A · Glutei & Quadricipiti', muscles: ['Glutei', 'Quadricipiti', 'Adduttori', 'Addome'] },
+        { name: 'Upper · Schiena & Deltoidi', muscles: ['Dorso', 'Spalle', 'Bicipiti', 'Tricipiti', 'Petto'] },
+        { name: 'Lower B · Glutei & Femorali', muscles: ['Glutei', 'Femorali', 'Polpacci', 'Addome'] },
+        { name: 'Lower C · Glutei Max & Gambe', muscles: ['Glutei', 'Quadricipiti', 'Femorali', 'Adduttori'] },
+      ],
+    },
+    {
+      id: 'f-ul-4',
+      name: 'Lower / Upper × 2 (Focus Glutei & Clessidra)',
+      subtitle: '2× Lower completo + 2× Upper Schiena & Deltoidi',
+      days: [
+        { name: 'Lower A · Glutei & Femorali', muscles: ['Glutei', 'Femorali', 'Adduttori', 'Addome'] },
+        { name: 'Upper A · Dorso & Spalle', muscles: ['Dorso', 'Spalle', 'Bicipiti', 'Tricipiti'] },
+        { name: 'Lower B · Glutei & Quadricipiti', muscles: ['Glutei', 'Quadricipiti', 'Femorali', 'Polpacci', 'Addome'] },
+        { name: 'Upper B · Schiena & Postura', muscles: ['Dorso', 'Spalle', 'Petto', 'Addome'] },
+      ],
+    },
+  ],
+  5: [
+    {
+      id: 'f-3l2u-5',
+      name: '3× Lower + 2× Upper (Wellness / Glute Max)',
+      subtitle: 'Consigliata RP · 3× Glutei & Gambe + 2× Schiena & Clessidra',
+      days: [
+        { name: 'Lower A · Glutei Pesanti & Femorali', muscles: ['Glutei', 'Femorali', 'Adduttori'] },
+        { name: 'Upper A · Dorso & Deltoidi', muscles: ['Dorso', 'Spalle', 'Bicipiti', 'Tricipiti'] },
+        { name: 'Lower B · Glutei & Quadricipiti', muscles: ['Glutei', 'Quadricipiti', 'Polpacci', 'Addome'] },
+        { name: 'Upper B · Schiena & Postura', muscles: ['Dorso', 'Spalle', 'Petto', 'Addome'] },
+        { name: 'Lower C · Glutei Allungamento & Gambe', muscles: ['Glutei', 'Femorali', 'Quadricipiti', 'Adduttori'] },
+      ],
+    },
+    {
+      id: 'f-lulul-5',
+      name: 'LULUL · Specializzazione Glutei',
+      subtitle: 'Alternanza ottimale per 20–28 serie glutei/settimana',
+      days: [
+        { name: 'Lower A · Glutei & Quad', muscles: ['Glutei', 'Quadricipiti', 'Addome'] },
+        { name: 'Upper A · Schiena & Spalle', muscles: ['Dorso', 'Spalle'] },
+        { name: 'Lower B · Glutei & Femorali', muscles: ['Glutei', 'Femorali', 'Adduttori', 'Polpacci'] },
+        { name: 'Upper B · Dorso, Spalle & Braccia', muscles: ['Dorso', 'Spalle', 'Bicipiti', 'Tricipiti', 'Petto'] },
+        { name: 'Lower C · Glutei & Core', muscles: ['Glutei', 'Quadricipiti', 'Femorali', 'Addome'] },
+      ],
+    },
+  ],
+  6: [
+    {
+      id: 'f-lul-6',
+      name: 'Lower / Upper × 3 (Alta Frequenza Glutei)',
+      subtitle: '3× Glutei & Gambe + 3× Upper breve (Dorso, Spalle, Core)',
+      days: [
+        { name: 'Lower A · Glutei & Quadricipiti', muscles: ['Glutei', 'Quadricipiti', 'Adduttori'] },
+        { name: 'Upper A · Dorso & Deltoidi', muscles: ['Dorso', 'Spalle', 'Addome'] },
+        { name: 'Lower B · Glutei & Femorali', muscles: ['Glutei', 'Femorali', 'Polpacci'] },
+        { name: 'Upper B · Schiena & Braccia', muscles: ['Dorso', 'Spalle', 'Bicipiti', 'Tricipiti'] },
+        { name: 'Lower C · Glutei Max & Gambe', muscles: ['Glutei', 'Quadricipiti', 'Femorali', 'Adduttori'] },
+        { name: 'Upper C · Postura & Core', muscles: ['Dorso', 'Spalle', 'Petto', 'Addome'] },
+      ],
+    },
+  ],
+};
+
+export function getSplitsForDays(days, gender = 'unspecified') {
+  const clamped = Math.min(6, Math.max(2, Math.round(Number(days)) || 4));
+  if (gender === 'female') return FEMALE_SPLITS_BY_DAYS[clamped] || FEMALE_SPLITS_BY_DAYS[4];
+  return SPLITS_BY_DAYS[clamped] || SPLITS_BY_DAYS[4];
+}
+
 // Ordina gli esercizi di un gruppo muscolare mettendo prima quelli svolti più spesso
-export function rankExercisesForMuscle(muscle, allExercises = [], history = []) {
+// (o i Tier S+/S di Jeff Nippard & letteratura quando preferScience è attivo o a parità di storico).
+export function rankExercisesForMuscle(muscle, allExercises = [], history = [], options = {}) {
+  const { gender = 'unspecified', preferScience = false } = options || {};
   const usage = new Map();
   for (const workout of history || []) {
     const time = Number(workout?.startTime || workout?.endTime) || 0;
@@ -252,17 +402,32 @@ export function rankExercisesForMuscle(muscle, allExercises = [], history = []) 
     .filter(ex => ex.category === muscle)
     .map(ex => {
       const info = usage.get(normalizeName(ex.name)) || { count: 0, lastUsed: 0 };
-      return { ...ex, count: info.count, lastUsed: info.lastUsed, isFrequent: info.count > 0 };
+      const meta = getScienceExerciseMeta(ex.name, gender);
+      return {
+        ...ex,
+        count: info.count,
+        lastUsed: info.lastUsed,
+        isFrequent: info.count > 0,
+        scienceTier: meta?.tier || null,
+        scienceCue: meta?.cue || null,
+        scienceRole: meta?.role || null,
+        recommendedReps: meta?.repRange || null,
+        recommendedRest: meta?.restTime || null,
+      };
     })
-    .sort((a, b) => (b.count - a.count) || (b.lastUsed - a.lastUsed) || a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const tierDiff = scienceTierRank(a.name, gender) - scienceTierRank(b.name, gender);
+      if (preferScience) {
+        return tierDiff || (b.count - a.count) || (b.lastUsed - a.lastUsed) || a.name.localeCompare(b.name);
+      }
+      return (b.count - a.count) || (b.lastUsed - a.lastUsed) || tierDiff || a.name.localeCompare(b.name);
+    });
 }
 
 // Genera le schede della split distribuendo e ruotando gli esercizi scelti per gruppo.
-// Ordina ogni seduta dai muscoli più grandi ai più piccoli e mette sempre prima
-// i multiarticolari e poi gli esercizi di isolamento.
-// Nei giorni più ampi (es. Upper/Lower/Full Body da 5+ muscoli) mantiene 1 esercizio
-// per gruppo quando abbinati a giorni più mirati, evitando sedute da 10 esercizi.
-export function buildSplitTemplates({ split, selectedByMuscle, allExercises = EXERCISES_DB, scienceSync = false, now = Date.now() }) {
+// Ordina ogni seduta dai muscoli più grandi ai più piccoli (per Donna: Glutei per primi!)
+// e mette sempre prima i multiarticolari e poi gli esercizi di isolamento.
+export function buildSplitTemplates({ split, selectedByMuscle, allExercises = EXERCISES_DB, scienceSync = false, gender = 'unspecified', now = Date.now() }) {
   if (!split?.days?.length) return [];
   const splitGroupId = `split-${now}`;
 
@@ -277,7 +442,7 @@ export function buildSplitTemplates({ split, selectedByMuscle, allExercises = EX
   const cursorByMuscle = {};
 
   return split.days.map((day, idx) => {
-    const orderedMuscles = [...day.muscles].sort((a, b) => muscleSizeRank(a) - muscleSizeRank(b));
+    const orderedMuscles = [...day.muscles].sort((a, b) => muscleSizeRank(a, gender) - muscleSizeRank(b, gender));
     const exercises = [];
     for (const muscle of orderedMuscles) {
       const list = sortExercisesCompoundFirst((selectedByMuscle?.[muscle] || []).filter(Boolean), allExercises);
@@ -314,12 +479,13 @@ export function buildSplitTemplates({ split, selectedByMuscle, allExercises = EX
       }
 
       for (const name of picked) {
+        const meta = getScienceExerciseMeta(name, gender);
         exercises.push({
           name,
           muscle,
           setsCount: 3,
-          targetReps: '8-12',
-          restTime: 90,
+          targetReps: meta?.repRange || '8-12',
+          restTime: meta?.restTime || 90,
         });
       }
     }

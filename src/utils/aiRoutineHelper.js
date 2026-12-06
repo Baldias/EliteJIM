@@ -44,7 +44,8 @@ export function scienceWeekForPrompt({ scienceState, scienceReport, showScience 
     .sort((a, b) => Number(b.priority) - Number(a.priority) || b.sets - a.sets || a.muscle.localeCompare(b.muscle));
   if (!targets.length) return null;
   const sessions = Math.round(Number(program.sessionPlans?.[program.currentWeek]?.plannedSessions ?? scienceState.profile?.daysPerWeek)) || 4;
-  return { week: program.currentWeek, sessions: Math.min(7, Math.max(1, sessions)), targets };
+  const gender = scienceState.profile?.gender;
+  return { week: program.currentWeek, sessions: Math.min(7, Math.max(1, sessions)), ...(gender === 'female' ? { gender } : {}), targets };
 }
 
 const GOAL_REPS = {
@@ -133,7 +134,7 @@ ${section('TRAINING PRINCIPLES (HOW THE APP COUNTS YOUR PROGRAM)')}
 ${volumeLine}
 • Frequency: train each muscle about twice per week, leaving 48-72 hours before training the same muscle hard again.
 • Rest: 120-180 s for heavy compound lifts, 90-120 s for isolation exercises.
-• Exercise selection: prefer full range of motion and exercises that load the muscle in its lengthened position when possible. Put compound lifts before isolation work.
+• Exercise selection: prefer full range of motion and exercises that load the muscle in its lengthened position when possible (e.g. Jeff Nippard S-tier choices like Seated Leg Curl, Hack Squat, Chest-Supported Row, Cable Lateral Raise, Overhead Cable Extension, Bayesian Curl, Elevated Lunges / 45° Hyperextension for glutes). Put compound lifts before isolation work.${scienceWeek?.gender === 'female' ? '\n• Female programming: place Glutes FIRST on lower-body days (Smart Sequencing) before quads; distribute glute volume across 2-3+ sessions/week mixing lengthened (lunges/BSS/45° hyperextension), shortened (hip thrust), and abduction work; prioritize lateral/rear delts over heavy overhead pressing.' : ''}
 • Session size: keep each workout around 15-20 working sets.
 • Rep ranges for the goal: ${goalLine}${scienceBlock}
 

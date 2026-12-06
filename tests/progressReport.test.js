@@ -145,9 +145,9 @@ describe('read-only graphical progress report', () => {
     expect(data).toEqual(before);
   });
   it('exports distinct theme palettes and highlights only the named anatomical muscle', () => {
-    expect(progressReportPalette('og','gold')).toMatchObject({minimal:false,glow:'0, 180, 230'});
-    expect(progressReportPalette('science-v3','purple')).toMatchObject({minimal:true,glow:'168, 85, 247'});
-    expect(progressReportPalette('science-v3','invalid').glow).toBe('230, 207, 0');
+    expect(progressReportPalette('og','gold')).toMatchObject({minimal:false,cyan:'#00B4E6',glow:'0, 180, 230'});
+    expect(progressReportPalette('science-v3','purple')).toMatchObject({minimal:true,cyan:'rgb(168, 85, 247)',glow:'168, 85, 247'});
+    expect(progressReportPalette('science-v3','invalid')).toMatchObject({cyan:'rgb(230, 207, 0)',glow:'230, 207, 0'});
     for (const muscle of ['Petto','Dorso','Femorali','Spalle','Bicipiti','Tricipiti','Polpacci','Glutei','Quadricipiti','Addome']) {
       expect(progressMuscleIcon(muscle).polygons.some(p=>p.selected)).toBe(true);
     }

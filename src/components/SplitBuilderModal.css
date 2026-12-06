@@ -453,3 +453,56 @@
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+.sp-ex-tier {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 0.625rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.sp-ex-tier.tier-splus {
+  background: rgba(var(--c-primary-rgb), 0.22);
+  color: var(--c-primary);
+}
+
+.sp-ex-tier.tier-s {
+  background: rgba(48, 209, 88, 0.16);
+  color: #30d158;
+}
+
+.sp-ex-tier.tier-a {
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+}
+
+.sp-science-cue {
+  margin: -2px 0 6px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--c-text-muted);
+}
+
+.sv3-quiz-split-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.sv3-quiz-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sv3-quiz-split-head h4 {
+  margin: 0;
+}

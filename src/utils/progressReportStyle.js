@@ -13,8 +13,9 @@ const BACK = ['Dorso', 'Femorali', 'Glutei', 'Adduttori', 'Tricipiti', 'Polpacci
 
 export function progressReportPalette(theme, glow) {
   const minimal = theme !== 'og';
-  return { minimal, bg: minimal ? '#0A0610' : '#080B10', panel: minimal ? '#101010' : '#111821', border: minimal ? '#262329' : '#263645', text:'#F5F7FA', muted:'#96939E', cyan:'#00B4E6', green: minimal ? '#E6CF00' : '#30D158', yellow:'#E6CF00', purple:'#BF5AF2', red:'#FF453A',
-    glow: minimal ? (SCIENCE_GLOWS.find(g => g.id === glow) || SCIENCE_GLOWS[0]).rgb : '0, 180, 230' };
+  const glowRgb = minimal ? (SCIENCE_GLOWS.find(g => g.id === glow) || SCIENCE_GLOWS[0]).rgb : '0, 180, 230';
+  return { minimal, bg: minimal ? '#0A0610' : '#080B10', panel: minimal ? '#101010' : '#111821', border: minimal ? '#262329' : '#263645', text:'#F5F7FA', muted:'#96939E', cyan: minimal ? `rgb(${glowRgb})` : '#00B4E6', green: minimal ? '#E6CF00' : '#30D158', yellow:'#E6CF00', purple:'#BF5AF2', red:'#FF453A',
+    glow: glowRgb };
 }
 
 // Reuse the same anatomical polygons as the muscle map in the app. No image

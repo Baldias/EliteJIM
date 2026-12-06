@@ -5,6 +5,7 @@ import { ChevronLeft, BookOpen, ArrowRight } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { getAllExercises } from '../../data/exercises';
 import { computeMuscleFatigue, readiness, READINESS, READINESS_COLORS, FATIGUE_MUSCLES } from '../../utils/muscleFatigue';
+import { resolveUserGender } from '../../utils/splits';
 import { locale, tr } from '../../i18n';
 import './FatigueMap.css';
 
@@ -16,6 +17,7 @@ const SOURCES = [
   ['Belcher et al. 2019 · Recupero di squat, panca e stacco', 'https://doi.org/10.1139/apnm-2019-0004'],
   ['Schoenfeld et al. 2016 · Frequenza di allenamento', 'https://pubmed.ncbi.nlm.nih.gov/27102172/'],
   ['Pelland et al. 2026 · Volume e frequenza settimanali', 'https://sportrxiv.org/index.php/server/preprint/view/537'],
+  ['Hunter 2014 / Ansdell et al. 2020 · Differenze di sesso nella fatica muscolare', 'https://pubmed.ncbi.nlm.nih.gov/32844615/'],
 ];
 
 const formatReady = hours => {
@@ -31,17 +33,21 @@ export default function FatigueMap() {
   const history = useStore(state => state.history || []);
   const customExercises = useStore(state => state.customExercises);
   const exerciseOverrides = useStore(state => state.exerciseOverrides);
+  const scienceState = useStore(state => state.scienceState);
+  const scienceReport = useStore(state => state.scienceReport);
+  const nutritionGoals = useStore(state => state.nutritionGoals);
+  const gender = resolveUserGender({ scienceState, scienceReport, nutritionGoals });
   const allExercises = useMemo(() => getAllExercises(customExercises, exerciseOverrides), [customExercises, exerciseOverrides]);
   const [selected, setSelected] = useState(null);
   const [showMethod, setShowMethod] = useState(false);
 
   const { visible, tired, modelData } = useMemo(() => {
-    const visible = computeMuscleFatigue(history, allExercises).filter(m => FATIGUE_MUSCLES[m.muscle]);
+    const visible = computeMuscleFatigue(history, allExercises, undefined, { gender }).filter(m => FATIGUE_MUSCLES[m.muscle]);
     const tired = visible.filter(m => readiness(m.fatigue) > 0);
     // The library colours a muscle with highlightedColors[frequency - 1].
     const modelData = tired.map(m => ({ name: m.muscle, muscles: [m.muscle], frequency: readiness(m.fatigue) }));
     return { visible, tired, modelData };
-  }, [history, allExercises]);
+  }, [history, allExercises, gender]);
 
   const handleMuscle = ({ muscle }) => {
     const key = muscle === 'left-soleus' || muscle === 'right-soleus' ? 'calves' : muscle;

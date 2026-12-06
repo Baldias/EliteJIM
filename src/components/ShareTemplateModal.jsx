@@ -83,7 +83,7 @@ export function ShareTemplateModal({ isOpen, onClose, template, templates = [] }
           {/* Card riassuntiva della scheda */}
           <div className="share-routine-summary-card">
             <div className="share-routine-title-row">
-              <Dumbbell size={16} color="#00e5ff" />
+              <Dumbbell size={16} color="var(--c-primary)" />
               <span className="share-routine-name">{routineTitle}</span>
               <span className="share-routine-count">{totalExercises} {tr('esercizi')}</span>
             </div>

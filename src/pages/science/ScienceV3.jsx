@@ -144,6 +144,9 @@ export default function ScienceV3() {
   const guidance = p?.status === 'active' ? scienceSessionGuidance(science, history, db, now) : null;
   const due = p?.status === 'active' && now >= range.end;
   const rate = science?.profile?.useWeight ? weeklyRate(weightTrend(weightLog || [])) : null;
+  const planned = p?.plannedWeeks || 5;
+  const weekNumbers = Array.from({ length: planned }, (_, i) => i + 1);
+  const activePreviewWeek = viewWeek ?? Math.min(p?.currentWeek || 1, planned);
   return <div className="ej-page sci-page sv3-page"><div className="ej-glow" aria-hidden="true" /><header><p className="ej-eyebrow">{tr('ALLENA IL TUO POTENZIALE')}</p><h1 className="ej-title">{tr('Scienza')}</h1><p className="sv3-page-subtitle">{tr('Il volume cresce con la tua capacità di recuperare.')}</p></header>
     {!p ? <div className="sv3-intro-wrap"><ScienceTutorialButton /><ScienceSetup onStarted={() => setRestart(false)} /></div> : <>
       <section className="ej-card sv3-dashboard-hero">
@@ -162,15 +165,15 @@ export default function ScienceV3() {
             <span className="sv3-ring-caption">{guidance.total ? tr('{done} / {total} completate', { done: guidance.total - guidance.remaining, total: guidance.total }) : tr('Nessun obiettivo')}</span>
           </div>
         </div> : <><h2>{p.status === 'pending' ? tr('Il tuo protocollo è pronto.') : tr('Un blocco di esperienza in più.')}</h2><p>{p.status === 'completed' ? tr('Rivaluta le priorità e riparti dai dati raccolti.') : tr('Scegli quando iniziare il tuo percorso.')}</p></>}
-        <div className="sv3-week-strip" role="group" aria-label={tr('Settimane del mesociclo')}>{[1, 2, 3, 4, 5].map(w => <button type="button" key={w} aria-pressed={w === (viewWeek ?? Math.min(p.currentWeek, 5))} className={w === (viewWeek ?? Math.min(p.currentWeek, 5)) ? 'is-active' : ''} onClick={() => setViewWeek(w)}><strong>{`W${w}`}</strong><small>{tr(p.weeks.some(saved => saved.week === w) ? 'Registrata' : w === p.currentWeek ? now < p.startDate ? 'Partenza' : 'Attuale' : w === 5 ? 'Proposta' : 'Stima')}</small></button>)}</div>
+        <div className="sv3-week-strip" role="group" aria-label={tr('Settimane del mesociclo')}>{weekNumbers.map(w => <button type="button" key={w} aria-pressed={w === activePreviewWeek} className={w === activePreviewWeek ? 'is-active' : ''} onClick={() => setViewWeek(w)}><strong>{`W${w}`}</strong><small>{tr(p.weeks.some(saved => saved.week === w) ? 'Registrata' : w === p.currentWeek ? now < p.startDate ? 'Partenza' : 'Attuale' : w === planned ? 'Proposta' : 'Stima')}</small></button>)}</div>
         <button type="button" className="sv3-repeat-quiz" onClick={() => setRestart(true)}><RotateCcw size={13} />{tr('Ripeti il quiz da capo')}</button>
         {p.status === 'completed' && <button type="button" className="sci-cta" onClick={() => setRestart(true)}>{tr('Scegli il prossimo mesociclo')} <ChevronRight size={18} /></button>}
       </section>
       {p.status === 'pending' && <section className="ej-card sv3-week-check"><h3>{tr('Il tuo protocollo è pronto')}</h3><p>{tr('Scegli quando iniziare con gli obiettivi importati.')}</p><CalendarDateField value={importStart} onChange={setImportStart} /><button type="button" className="ej-btn ej-btn--primary" disabled={!importStart} onClick={() => startImported(new Date(`${importStart}T00:00:00`).getTime(),now)}>{tr('Avvia il mesociclo')}</button></section>}
       {p.allocationNotice && <p className="sv3-allocation-note">{tr(p.allocationNotice)}</p>}
-      {due && <section className="ej-card sv3-week-check"><h3><TrendingUp size={18} /> {tr('Check della settimana {n}', { n: p.currentWeek })}</h3><p>{tr('Chiudi la settimana per aggiornare gli obiettivi. Gli aumenti e la distribuzione seguono i tuoi check. Le proposte di scarico e pausa si applicano solo se le accetti.')}</p><button type="button" className="sci-cta" disabled={hasWorkout} onClick={() => { closeWeek(now); setViewWeek(null); }}>{p.currentWeek === 5 ? tr('Concludi il mesociclo') : tr('Chiudi settimana e aggiorna obiettivi')}</button>{hasWorkout && <p>{tr('Concludi la seduta in corso prima di passare alla settimana successiva.')}</p>}</section>}
+      {due && <section className="ej-card sv3-week-check"><h3><TrendingUp size={18} /> {tr('Check della settimana {n}', { n: p.currentWeek })}</h3><p>{tr('Chiudi la settimana per aggiornare gli obiettivi. Gli aumenti e la distribuzione seguono i tuoi check. Le proposte di scarico e pausa si applicano solo se le accetti.')}</p><button type="button" className="sci-cta" disabled={hasWorkout} onClick={() => { closeWeek(now); setViewWeek(null); }}>{p.currentWeek === planned ? tr('Concludi il mesociclo') : tr('Chiudi settimana e aggiorna obiettivi')}</button>{hasWorkout && <p>{tr('Concludi la seduta in corso prima di passare alla settimana successiva.')}</p>}</section>}
       <RecoveryAdvice program={p} />
-      <ScienceVolumePanel key={viewWeek ?? p.currentWeek} editable previewWeek={viewWeek ?? Math.min(p.currentWeek, 5)} />
+      <ScienceVolumePanel key={viewWeek ?? p.currentWeek} editable previewWeek={activePreviewWeek} />
       {science.profile.useWeight && <section className="ej-card sv3-weight"><h3>{tr('Peso · contesto per la massa')}</h3><p>{rate == null ? tr('Servono più pesate nel Diario per stimare una tendenza.') : tr('{rate} kg/settimana di tendenza.', { rate: `${rate > 0 ? '+' : ''}${rate.toFixed(2)}` })}</p><p className="sci-muted">{tr('Il peso non misura direttamente la crescita muscolare e non cambia automaticamente le serie.')}</p></section>}
     </>}
     {p?.status === 'active' && <ScienceSessionPlanner />}

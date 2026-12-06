@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import Model from 'react-body-highlighter';
 import { getAllExercises } from '../../data/exercises';
 import { computeMuscleFatigue, FATIGUE_MUSCLES, readiness, READINESS } from '../../utils/muscleFatigue';
+import { resolveUserGender } from '../../utils/splits';
 import { useDesktopAccent, useDesktopState } from '../useDesktopState';
 import InfoTip from '../components/InfoTip';
 import { locale, tr } from '../../i18n';
@@ -23,8 +24,9 @@ export default function DesktopFatiguePage() {
     [state.customExercises, state.exerciseOverrides],
   );
 
+  const gender = resolveUserGender(state);
   const { visible, tired, modelData, readySuggestions } = useMemo(() => {
-    const all = computeMuscleFatigue(state.history, db, now).filter(m => FATIGUE_MUSCLES[m.muscle]);
+    const all = computeMuscleFatigue(state.history, db, now, { gender }).filter(m => FATIGUE_MUSCLES[m.muscle]);
     const fatigued = all.filter(m => readiness(m.fatigue) > 0);
     const data = fatigued.map(m => ({ name: m.muscle, muscles: [m.muscle], frequency: readiness(m.fatigue) }));
     const tiredSet = new Set(fatigued.filter(m => readiness(m.fatigue) === 2).map(m => m.muscle));
@@ -33,7 +35,7 @@ export default function DesktopFatiguePage() {
       .slice(0, 6)
       .map(([, label]) => label);
     return { visible: all, tired: fatigued, modelData: data, readySuggestions: readyList };
-  }, [db, now, state.history]);
+  }, [db, gender, now, state.history]);
 
   const handleMuscleClick = ({ muscle }) => {
     const key = muscle === 'left-soleus' || muscle === 'right-soleus' ? 'calves' : muscle;

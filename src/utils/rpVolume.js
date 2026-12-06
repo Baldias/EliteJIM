@@ -18,6 +18,25 @@ export const RP_LANDMARKS = {
   Avambracci: { MEV: 0, MAV_MIN: 8, MAV_MAX: 16, MRV: 20 }
 };
 
+export const RP_FEMALE_LANDMARKS = {
+  Glutei: { MEV: 12, MAV_MIN: 16, MAV_MAX: 24, MRV: 28 },
+  Quadricipiti: { MEV: 10, MAV_MIN: 14, MAV_MAX: 20, MRV: 24 },
+  Femorali: { MEV: 8, MAV_MIN: 12, MAV_MAX: 18, MRV: 22 },
+  Adduttori: { MEV: 6, MAV_MIN: 10, MAV_MAX: 16, MRV: 20 },
+  Dorso: { MEV: 8, MAV_MIN: 10, MAV_MAX: 16, MRV: 20 },
+  Spalle: { MEV: 6, MAV_MIN: 8, MAV_MAX: 14, MRV: 18 },
+  Addome: { MEV: 4, MAV_MIN: 6, MAV_MAX: 12, MRV: 16 },
+  Polpacci: { MEV: 4, MAV_MIN: 6, MAV_MAX: 10, MRV: 14 },
+  Petto: { MEV: 0, MAV_MIN: 6, MAV_MAX: 10, MRV: 12 },
+  Bicipiti: { MEV: 0, MAV_MIN: 6, MAV_MAX: 10, MRV: 14 },
+  Tricipiti: { MEV: 0, MAV_MIN: 6, MAV_MAX: 10, MRV: 14 },
+  Collo: { MEV: 0, MAV_MIN: 4, MAV_MAX: 8, MRV: 12 },
+  Avambracci: { MEV: 0, MAV_MIN: 4, MAV_MAX: 10, MRV: 14 }
+};
+
+export const getRpLandmarks = (gender = 'unspecified') =>
+  (gender === 'female' ? RP_FEMALE_LANDMARKS : RP_LANDMARKS);
+
 export const calculateLast7DaysVolume = (history, exercisesDb) => {
   // Define "Last 7 Days" as Today + previous 6 full calendar days
   const today = new Date();
@@ -99,8 +118,8 @@ export const calculateVolumeForDateRange = (history, exercisesDb, startTime, end
   return volumes;
 };
 
-export const getVolumeStatus = (sets, category) => {
-  const landmarks = RP_LANDMARKS[category];
+export const getVolumeStatus = (sets, category, gender = 'unspecified') => {
+  const landmarks = getRpLandmarks(gender)[category];
   if (!landmarks) return { status: 'Unknown', color: '#6b7280', label: 'N/A' };
 
   if (sets < landmarks.MEV) {

@@ -8,6 +8,8 @@ import './InteractiveBody.css';
 import { EXERCISES_DB, EXERCISE_CATEGORIES, getAllExercises, normalizeName } from '../data/exercises';
 import { tr } from '../i18n';
 import { computeMuscleFatigue, readiness, READINESS, READINESS_COLORS, FATIGUE_MUSCLES } from '../utils/muscleFatigue';
+import { resolveUserGender } from '../utils/splits';
+import { scienceIntensityColors } from '../utils/theme';
 
 const RECOVERED_COLOR = '#B6BDC3';
 
@@ -124,7 +126,13 @@ export const InteractiveBody = () => {
   const history = useStore(state => state.history);
   const customExercises = useStore(state => state.customExercises);
   const exerciseOverrides = useStore(state => state.exerciseOverrides);
+  const theme = useStore(state => state.theme);
+  const scienceGlow = useStore(state => state.scienceGlow);
   const allExercises = useMemo(() => getAllExercises(customExercises, exerciseOverrides), [customExercises, exerciseOverrides]);
+  const intensityColors = useMemo(
+    () => (theme === 'og' ? INTENSITY_COLORS : scienceIntensityColors(scienceGlow)),
+    [theme, scienceGlow],
+  );
 
   const workoutData = useMemo(() => {
     // Look at workouts from the last 7 days
@@ -158,16 +166,21 @@ export const InteractiveBody = () => {
     });
   }, [history, allExercises]);
 
-  const fatigueData = useMemo(() => computeMuscleFatigue(history, allExercises)
+  const scienceState = useStore(state => state.scienceState);
+  const scienceReport = useStore(state => state.scienceReport);
+  const nutritionGoals = useStore(state => state.nutritionGoals);
+  const gender = resolveUserGender({ scienceState, scienceReport, nutritionGoals });
+
+  const fatigueData = useMemo(() => computeMuscleFatigue(history, allExercises, undefined, { gender })
     .filter(m => FATIGUE_MUSCLES[m.muscle] && readiness(m.fatigue) > 0)
-    .map(m => ({ name: m.muscle, muscles: [m.muscle], frequency: readiness(m.fatigue) })), [history, allExercises]);
+    .map(m => ({ name: m.muscle, muscles: [m.muscle], frequency: readiness(m.fatigue) })), [history, allExercises, gender]);
 
   const toggle = () => setShowFatigue(v => !v);
   const data = showFatigue ? fatigueData : workoutData;
-  const colors = showFatigue ? READINESS_COLORS : INTENSITY_COLORS;
+  const colors = showFatigue ? READINESS_COLORS : intensityColors;
   const legend = showFatigue
     ? READINESS.map((r, i) => [tr(r.label), i === 0 ? RECOVERED_COLOR : READINESS_COLORS[i - 1]])
-    : INTENSITY_LEGEND.map((label, i) => [label, INTENSITY_COLORS[i]]);
+    : INTENSITY_LEGEND.map((label, i) => [label, intensityColors[i]]);
 
   return (
     <div

@@ -29,7 +29,7 @@ export function scienceLandmarkBand(landmark, target, role) {
 
 function favorableAllocation(targets, roles, program, profile, nextWeek) {
   const candidates = Object.keys(targets).filter(m => roles[m] === 'growth' && targets[m] > 0);
-  const increments = Object.fromEntries(candidates.map(m => [m, scienceGrowthStep({ ...program, targets, currentWeek:nextWeek - 1 }, m, true)]));
+  const increments = Object.fromEntries(candidates.map(m => [m, scienceGrowthStep({ ...program, targets, currentWeek:nextWeek - 1 }, m, true, profile?.gender)]));
   return allocateScienceGrowth({ ...program, targets, roles }, profile, candidates, increments, nextWeek);
 }
 
@@ -37,19 +37,21 @@ function favorableAllocation(targets, roles, program, profile, nextWeek) {
 export function scienceWeekPreview(science, history, db, requested, now) {
   const p = science?.program;
   if (!p) return null;
-  const week = Math.max(1, Math.min(5, requested));
+  const planned = p.plannedWeeks || 5;
+  const accWeeks = Math.max(1, planned - 1);
+  const week = Math.max(1, Math.min(planned, requested));
   const saved = p.weeks.find(w => w.week === week);
   if (saved) return { ...saved.volumes, ...saved, roles: saved.roles || p.roles, kind: 'archive' };
   if (week === p.currentWeek) return { ...currentScienceSummary(history, db, science, now), landmarks: p.landmarks, kind: 'current' };
   let targets = { ...p.targets }, roles = { ...p.roles };
   let redistribution = false;
-  for (let w = p.currentWeek; w < Math.min(week, 4); w++) {
+  for (let w = p.currentWeek; w < Math.min(week, accWeeks); w++) {
     const allocation = favorableAllocation(targets, roles, p, science.profile, w + 1);
     targets = allocation.targets; roles = allocation.roles; redistribution ||= allocation.requiresConsent;
   }
-  if (week === 5) targets = Object.fromEntries(Object.entries(targets).map(([m, n]) => [m, n - Math.ceil(n * 0.5)]));
+  if (week === planned) targets = Object.fromEntries(Object.entries(targets).map(([m, n]) => [m, n - Math.ceil(n * 0.5)]));
   const range = projectedScienceWeekRange(p, week, now);
-  return { ...scienceVolumes([], db, science, range.start, range.end), ...range, week, targets, roles, redistribution, landmarks: p.landmarks, kind: week === 5 ? 'deload-estimate' : 'estimate' };
+  return { ...scienceVolumes([], db, science, range.start, range.end), ...range, week, targets, roles, redistribution, landmarks: p.landmarks, kind: week === planned ? 'deload-estimate' : 'estimate' };
 }
 
 export function scienceSessionGuidance(science, history, db, now) {

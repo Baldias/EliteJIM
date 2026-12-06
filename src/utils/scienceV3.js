@@ -5,7 +5,7 @@ import { scienceProgramWeekRange } from './scienceCalendar';
 import { tr } from '../i18n';
 import { allocateScienceGrowth } from './scienceAllocation';
 import { scienceSetKey, scienceCompletedSets } from './scienceCarry';
-import { SCIENCE_REFERENCE_VERSION, scienceReference, scienceGrowthStep } from './scienceReferences';
+import { SCIENCE_REFERENCE_VERSION, FEMALE_SCIENCE_VERSION, scienceReference, scienceGrowthStep } from './scienceReferences';
 
 // Product starting doses, not measured biological thresholds. Direct-set accounting
 // follows RP's convention; indirect work is displayed separately, never added.
@@ -16,6 +16,18 @@ export const SCIENCE_MUSCLES = [
 ];
 export const LARGE_MUSCLES = ['Petto', 'Dorso', 'Quadricipiti', 'Femorali'];
 export const OPTIONAL_MUSCLES = ['Adduttori', 'Collo', 'Avambracci'];
+export const FEMALE_OPTIONAL_MUSCLES = ['Adduttori', 'Bicipiti', 'Tricipiti', 'Petto', 'Collo', 'Avambracci'];
+export const optionalMusclesForGender = (gender = 'unspecified') =>
+  (gender === 'female' ? FEMALE_OPTIONAL_MUSCLES : OPTIONAL_MUSCLES);
+export function activeMusclesForProfile(profile = {}) {
+  const gender = ['male', 'female'].includes(profile.gender) ? profile.gender : 'unspecified';
+  if (gender === 'female') {
+    const opt = profile.optionalMuscles || [];
+    const prio = profile.priorities || [];
+    return SCIENCE_MUSCLES.filter(m => !FEMALE_OPTIONAL_MUSCLES.includes(m) || opt.includes(m) || prio.includes(m));
+  }
+  return SCIENCE_MUSCLES.filter(m => (gender !== 'male' || m !== 'Glutei') && (!OPTIONAL_MUSCLES.includes(m) || profile.optionalMuscles?.includes(m)));
+}
 // The MEV floor is identical across experience levels. Historical evidence
 // influences the starting dose; MAV/MRV estimates guide subsequent accumulation.
 export const SCIENCE_STARTING_DOSES = Object.fromEntries(['beginner','intermediate','advanced'].map(level =>
@@ -37,8 +49,8 @@ const SHOULDER_PRESS_IDS = ['s1', 's2', 's6', 's9', 's12', 's13', 's14', 's15', 
 // particular, tibialis must not become calf work by accident.
 const UNTRACKED_IDS = ['b12', 'b13', 'l24'];
 const PRESS_IDS = ['c1', 'c2', 'c4', 'c5', 'c6', 'c8', 'c9', 'c10', 'c13', 'c14'];
-const PULL_IDS = ['b1', 'b2', 'b3', 'b4', 'b5', 'b7', 'b9', 'b10', 'b14', 'b15', 'b16'];
-const LEG_IDS = ['l1', 'l2', 'l3', 'l10', 'l11', 'l12', 'l16', 'l18'];
+const PULL_IDS = ['b1', 'b2', 'b3', 'b4', 'b5', 'b7', 'b9', 'b10', 'b14', 'b15', 'b16', 'bk1'];
+const LEG_IDS = ['l1', 'l2', 'l3', 'l10', 'l11', 'l12', 'l16', 'l18', 'q1'];
 const median = values => {
   const sorted = [...values].sort((a, b) => a - b);
   const i = Math.floor(sorted.length / 2);
@@ -151,8 +163,9 @@ export function createScienceProgram(profile, history, db, science, legacy, now 
   start.setHours(0, 0, 0, 0);
   const startDate = start.getTime();
   const experience = ['beginner', 'intermediate', 'advanced'].includes(profile.experience) ? profile.experience : 'beginner';
-  const priorities = [...new Set(profile.priorities || [])].filter(m => SCIENCE_MUSCLES.includes(m) && !(profile.gender === 'male' && m === 'Glutei')).slice(0, 3);
-  const active = SCIENCE_MUSCLES.filter(m => (profile.gender !== 'male' || m !== 'Glutei') && (!OPTIONAL_MUSCLES.includes(m) || profile.optionalMuscles?.includes(m)));
+  const gender = ['male', 'female'].includes(profile.gender) ? profile.gender : 'unspecified';
+  const priorities = [...new Set(profile.priorities || [])].filter(m => SCIENCE_MUSCLES.includes(m) && !(gender === 'male' && m === 'Glutei')).slice(0, 3);
+  const active = activeMusclesForProfile({ ...profile, gender, priorities });
   const baseline = initialScienceVolumes(history, db, science, legacy, startDate, now);
   const historicalRange = scienceWeekRange(startDate, -7);
   const historicalVolumes = scienceVolumes(history, db, science, historicalRange.start, Math.min(startDate, now));
@@ -164,7 +177,8 @@ export function createScienceProgram(profile, history, db, science, legacy, now 
   for (const muscle of active) {
     const role = profile.goal === 'specialization' && priorities.length && !priorities.includes(muscle) ? 'support' : 'growth';
     roles[muscle] = profile.roles?.[muscle] || role;
-    const dose = SCIENCE_STARTING_DOSES[experience][muscle];
+    const ref = scienceReference(muscle, experience, gender);
+    const dose = ref.start;
     const volume = historicalVolumes.muscles[muscle];
     const feedback = historicalFeedback.map(f => f.muscles?.[muscle]).filter(Boolean);
     const reliable = volume.ordinary > 0 && volume.direct / volume.ordinary >= 0.8 && feedback.length >= 2 &&
@@ -172,16 +186,17 @@ export function createScienceProgram(profile, history, db, science, legacy, now 
     // Product weighting, not a percentage established by RP or a measured MEV.
     // High logged volume alone cannot become the starting growth dose.
     const weight = baseline[muscle] == null ? 0 : ({ beginner: reliable ? 0.3 : 0.15, intermediate: reliable ? 0.45 : 0.25, advanced: reliable ? 0.6 : 0.35 })[experience];
-    const upper = Math.max(dose, scienceReference(muscle, experience).mavTarget);
+    const upper = Math.max(dose, ref.mavTarget);
     const ordinary = Math.min(upper, Math.max(dose, Math.round(dose + weight * ((baseline[muscle] ?? dose) - dose))));
     initialEstimates[muscle] = { referenceDose:dose, historyMedian:baseline[muscle], historyWeight:weight, reliable, estimate:ordinary };
-    targets[muscle] = roles[muscle] === 'off' ? 0 : roles[muscle] === 'maintenance' ? Math.max(scienceReference(muscle).mv, Math.ceil(ordinary / 2)) : ordinary;
+    targets[muscle] = roles[muscle] === 'off' ? 0 : roles[muscle] === 'maintenance' ? Math.max(ref.mv, Math.ceil(ordinary / 2)) : ordinary;
   }
   if (profile.goal === 'balanced') {
-    Object.assign(targets, balancedStartingTargets(active, profile, roles));
-    for (const muscle of active) initialEstimates[muscle] = { ...initialEstimates[muscle], referenceDose: scienceReference(muscle).mav[0], historyWeight: 0, estimate: targets[muscle] };
+    Object.assign(targets, balancedStartingTargets(active, { ...profile, gender, experience }, roles));
+    for (const muscle of active) initialEstimates[muscle] = { ...initialEstimates[muscle], referenceDose: scienceReference(muscle, experience, gender).balancedStart, historyWeight: 0, estimate: targets[muscle] };
   }
-  const budget = Math.max(1, Math.floor((Number(profile.daysPerWeek) || 4) * (Number(profile.minutesPerSession) || 60) / 4));
+  const minutesPerSet = gender === 'female' ? 3.3 : 4;
+  const budget = Math.max(1, Math.floor((Number(profile.daysPerWeek) || 4) * (Number(profile.minutesPerSession) || 60) / minutesPerSet));
   const sum = Object.values(targets).reduce((a, n) => a + n, 0);
   const timeRestricted = profile.goal !== 'balanced' && !hasHistory && budget < sum * 0.6;
   if (timeRestricted) {
@@ -194,32 +209,40 @@ export function createScienceProgram(profile, history, db, science, legacy, now 
       targets[v.muscle]++;
     }
   }
-  const landmarks = Object.fromEntries(active.map(m => [m, {
-    ...(science.program?.landmarks?.[m] ? structuredClone(science.program.landmarks[m]) : {}),
-    mvEstimate: scienceReference(m).mv,
-    mevEstimate: scienceReference(m).mev,
-    referenceMav: [...scienceReference(m).mav],
-    mavTarget: scienceReference(m, experience).mavTarget,
-    mrvEstimate: scienceReference(m, experience).mrvEstimate,
-    productiveRange: structuredClone(science.program?.landmarks?.[m]?.productiveRange ?? null),
-    maxTolerated: science.program?.landmarks?.[m]?.maxTolerated ?? null,
-    mrv: structuredClone(science.program?.landmarks?.[m]?.mrv ?? null),
-    fatigueSignals: structuredClone(science.program?.landmarks?.[m]?.fatigueSignals || []),
-    confidence: science.program?.landmarks?.[m]?.confidence || 'low',
-    source: profile.goal === 'balanced' ? 'balanced-low-mav' : targets[m] > SCIENCE_STARTING_DOSES[experience][m] && initialEstimates[m].historyWeight > 0 ? 'blended-estimate' : 'starting-dose',
-  }]));
+  const landmarks = Object.fromEntries(active.map(m => {
+    const ref = scienceReference(m, experience, gender);
+    return [m, {
+      ...(science.program?.landmarks?.[m] ? structuredClone(science.program.landmarks[m]) : {}),
+      mvEstimate: ref.mv,
+      mevEstimate: ref.mev,
+      referenceMav: [...ref.mav],
+      mavTarget: ref.mavTarget,
+      mrvEstimate: ref.mrvEstimate,
+      productiveRange: structuredClone(science.program?.landmarks?.[m]?.productiveRange ?? null),
+      maxTolerated: science.program?.landmarks?.[m]?.maxTolerated ?? null,
+      mrv: structuredClone(science.program?.landmarks?.[m]?.mrv ?? null),
+      fatigueSignals: structuredClone(science.program?.landmarks?.[m]?.fatigueSignals || []),
+      confidence: science.program?.landmarks?.[m]?.confidence || 'low',
+      source: profile.goal === 'balanced' ? 'balanced-low-mav' : targets[m] > ref.start && initialEstimates[m].historyWeight > 0 ? 'blended-estimate' : 'starting-dose',
+    }];
+  }));
+  // Women accumulate less absolute axial/CNS fatigue per week and sustain a
+  // 5:1 accumulation-to-deload mesocycle (6 planned weeks) vs 4:1 (5 weeks) for men
+  // (RP Physique Templates 2.0 / Henselmans). Biofeedback can still trigger recovery earlier.
+  const plannedWeeks = gender === 'female' ? 6 : 5;
   const program = {
     balancedVolumeVersion: profile.goal === 'balanced' ? BALANCED_VOLUME_VERSION : null,
+    femaleScienceVersion: gender === 'female' ? FEMALE_SCIENCE_VERSION : null,
     id: `science-v3-${now}`, modelVersion: 3, status: 'active', startDate,
-    currentWeek: 1, plannedWeeks: 5, allocationVersion: 2, startingDoseVersion: SCIENCE_REFERENCE_VERSION, timeRestricted, initialEstimates, weekStarts: { 1: startDate }, sessionPlans: {}, weekDeferrals: [], targets, initialTargets: { ...targets }, roles,
-    ceilings: Object.fromEntries(active.map(m => [m, Math.max(scienceReference(m, experience).mrvEstimate, targets[m])])),
+    currentWeek: 1, plannedWeeks, allocationVersion: 2, startingDoseVersion: SCIENCE_REFERENCE_VERSION, timeRestricted, initialEstimates, weekStarts: { 1: startDate }, sessionPlans: {}, weekDeferrals: [], targets, initialTargets: { ...targets }, roles,
+    ceilings: Object.fromEntries(active.map(m => [m, Math.max(scienceReference(m, experience, gender).mrvEstimate, targets[m])])),
     landmarks, weeks: [], recommendations: [], pauses: {},
     timeWarning: sum > budget ? timeRestricted
-      ? tr('Forte carenza di tempo: ~{available} minuti disponibili contro ~{needed} richiesti. La base è ridotta e può scendere sotto la dose di crescita di riferimento. Aumenta la disponibilità per ripristinarla.', { available: budget * 4, needed: sum * 4 })
-      : tr('Stima: ~{needed} min/settimana, ne hai indicati {available}. I target sono conservati: valuta più tempo o priorità diverse.', { needed: sum * 4, available: budget * 4 }) : null,
+      ? tr('Forte carenza di tempo: ~{available} minuti disponibili contro ~{needed} richiesti. La base è ridotta e può scendere sotto la dose di crescita di riferimento. Aumenta la disponibilità per ripristinarla.', { available: Math.round(budget * minutesPerSet), needed: Math.round(sum * minutesPerSet) })
+      : tr('Stima: ~{needed} min/settimana, ne hai indicati {available}. I target sono conservati: valuta più tempo o priorità diverse.', { needed: Math.round(sum * minutesPerSet), available: Math.round(budget * minutesPerSet) }) : null,
     decisions: {},
   };
-  return { ...science, profile: { ...profile, experience, priorities }, program };
+  return { ...science, profile: { ...profile, ...(profile.gender ? { gender } : {}), experience, priorities }, program };
 }
 
 export function currentScienceSummary(history, db, science, now = Date.now()) {
@@ -278,6 +301,7 @@ export function closeScienceWeek(science, history, db, now = Date.now()) {
   const growthScores = {};
   const fatigued = [];
   const feedback = workouts.map(w => science.feedback?.[w.id]).filter(Boolean);
+  const accWeeks = Math.max(1, (p.plannedWeeks || 5) - 1);
   // Only explicitly marked fatigue, repeated across sessions, stops the block.
   // The new "mild" answer never becomes a systemic recovery problem.
   const systemic = feedback.filter(f => f.systemicFatigue === true).length >= 2;
@@ -317,7 +341,7 @@ export function closeScienceWeek(science, history, db, now = Date.now()) {
     }
     const qualityCoverage = volume.ordinary > 0 ? volume.direct / volume.ordinary : 0;
     if (!hasData) decisions[muscle] = 'Nessuna serie ordinaria completata: target invariato.';
-    else if (p.currentWeek >= 4) decisions[muscle] = p.currentWeek === 4 ? 'Picco del blocco registrato: valutiamo lo scarico, senza imporlo.' : 'Settimana di recupero da concordare: nessuna riduzione automatica.';
+    else if (p.currentWeek >= accWeeks) decisions[muscle] = p.currentWeek === accWeeks ? 'Picco del blocco registrato: valutiamo lo scarico, senza imporlo.' : 'Settimana di recupero da concordare: nessuna riduzione automatica.';
     else if (p.roles[muscle] !== 'growth') decisions[muscle] = 'Distretto fuori priorità: base di volume conservata.';
     else if (recoveryBlocked) decisions[muscle] = systemic ? 'Aumento sospeso: fatica generale marcata in almeno due sedute.' : markedPain ? 'Aumento sospeso: dolore che limita il movimento.' : 'Aumento sospeso: recupero insufficiente ripetuto o segnali marcati associati.';
     else if (completed < targets[muscle] * 0.8) decisions[muscle] = 'Completa almeno l’80% delle serie previste prima di aumentare il target.';
@@ -326,8 +350,12 @@ export function closeScienceWeek(science, history, db, now = Date.now()) {
       candidates.push(muscle);
       const exposures = workouts.filter(w => scienceCompletedSets(scienceVolumes([w], db, science, closedRange.start, closedRange.end).muscles[muscle]) > 0).length;
       const strongQuality = goodRecovery && volume.direct >= targets[muscle] && qualityCoverage >= 0.9 && exposures >= 2;
+      const gender = science.profile?.gender || 'unspecified';
+      const femaleLowerProgress = gender === 'female' && ['Glutei', 'Quadricipiti', 'Femorali', 'Adduttori'].includes(muscle)
+        && local.length > 0 && local.every(f => f.recovery === 'good' && !f.pain && f.quality === 'good')
+        && performance.status === 'progress';
       // Mild fatigue changes the size of the step, never cancels it.
-      increments[muscle] = mildSignals ? 1 : scienceGrowthStep(p, muscle, strongQuality);
+      increments[muscle] = mildSignals && !femaleLowerProgress ? 1 : scienceGrowthStep(p, muscle, strongQuality, gender);
       decisions[muscle] = 'Incremento disponibile: in attesa dell’allocazione del volume settimanale.';
     }
   }
@@ -361,7 +389,7 @@ export function closeScienceWeek(science, history, db, now = Date.now()) {
     decisions[muscle] = tr('−{n} serie: volume ridistribuito entro il limite di 20 serie per seduta, privilegiando i distretti che recuperano meglio.', { n: reduction });
   }
   const affected = systemic ? Object.keys(targets).filter(m => targets[m] > 0) : fatigued;
-  if (p.currentWeek < 4 && affected.length && !recommendations.some(r => r.status === 'pending' && r.type === 'recovery')) {
+  if (p.currentWeek < accWeeks && affected.length && !recommendations.some(r => r.status === 'pending' && r.type === 'recovery')) {
     recommendations.push({
       id: `${p.id}-recovery-${p.currentWeek}`, type: 'recovery', status: 'pending', week: p.currentWeek,
       muscles: affected, systemic,
@@ -369,7 +397,7 @@ export function closeScienceWeek(science, history, db, now = Date.now()) {
       proposedTargets: Object.fromEntries(affected.map(m => [m, Math.max(0, targets[m] - Math.ceil(targets[m] * 0.25))])),
     });
   }
-  if (p.currentWeek === 4) {
+  if (p.currentWeek === accWeeks) {
     // A single pending decision avoids applying both a local recovery and the
     // end-of-block deload on top of one another.
     for (let i = 0; i < recommendations.length; i++) {
@@ -378,10 +406,13 @@ export function closeScienceWeek(science, history, db, now = Date.now()) {
     // The scheduled deload is proposed, not applied. The athlete chooses whole
     // body or just the districts showing difficulty, or postpones it entirely.
     const districts = affected.length ? affected : Object.keys(targets).filter(m => p.roles[m] === 'growth' && targets[m] > 0);
+    const weeksLabel = accWeeks === 5 ? 'Cinque' : 'Quattro';
     recommendations.push({
-      id: `${p.id}-deload`, type: 'deload', status: 'pending', week: 4,
+      id: `${p.id}-deload`, type: 'deload', status: 'pending', week: accWeeks,
       muscles: districts, systemic,
-      reason: affected.length ? 'Quattro settimane di accumulo completate. Puoi scaricare tutto il corpo oppure solo i distretti con segnali di recupero insufficiente.' : 'Quattro settimane di accumulo completate. Senza segnali negativi marcati non dichiariamo overreaching: puoi scaricare tutto, i distretti in crescita, oppure rimandare.',
+      reason: affected.length
+        ? `${weeksLabel} settimane di accumulo completate. Puoi scaricare tutto il corpo oppure solo i distretti con segnali di recupero insufficiente.`
+        : `${weeksLabel} settimane di accumulo completate. Senza segnali negativi marcati non dichiariamo overreaching: puoi scaricare tutto, i distretti in crescita, oppure rimandare.`,
       proposedTargets: Object.fromEntries(districts.map(m => [m, Math.floor(targets[m] * 0.5)])),
     });
   }
@@ -394,7 +425,7 @@ export function closeScienceWeek(science, history, db, now = Date.now()) {
   for (const [muscle, pause] of Object.entries(pauses)) {
     if (pause && pause.week === p.currentWeek) { targets[muscle] = pause.resumeTarget; delete pauses[muscle]; }
   }
-  if (science.profile.goal === 'balanced') Object.assign(targets, fitBalancedTargets(targets, scienceSessionBudget(science.profile, p, p.currentWeek + 1)));
+  if (science.profile.goal === 'balanced') Object.assign(targets, fitBalancedTargets(targets, scienceSessionBudget(science.profile, p, p.currentWeek + 1), undefined, science.profile.gender));
   return { ...science, program: { ...p, targets, roles: nextRoles, weekStarts: { ...p.weekStarts, [p.currentWeek + 1]: closedRange.end }, landmarks, decisions, recommendations, pauses, weeks: [...p.weeks, week], currentWeek: p.currentWeek + 1, status: p.currentWeek >= p.plannedWeeks ? 'completed' : 'active' } };
 }
 
